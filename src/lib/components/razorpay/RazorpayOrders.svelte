@@ -9,7 +9,7 @@
 	import ordersApi from '$lib/endpoints/ordersApi';
 	import { memberListStore } from '$lib/stores/memberListStore';
 	import type { Order } from '$lib/types/order';
-	import { formatDate, formatToYYYYMMDD } from '$lib/utilities/helperFunc';
+	import { formatDate } from '$lib/utilities/helperFunc';
 	import { formatMemberDisplay } from '$lib/utilities/memberId';
 	import { LayoutGrid, RefreshCw, Rows3 } from '@lucide/svelte';
 	import { onMount } from 'svelte';
@@ -45,10 +45,6 @@
 
 	function isStaleSettling(o: Order.Data) {
 		return o.status === 'settling' && Date.now() - new Date(o.updatedAt).getTime() > STALE_SETTLING_MS;
-	}
-
-	function needsAction(o: Order.Data) {
-		return o.status === 'unsettled' || isStaleSettling(o);
 	}
 
 	async function loadOrders() {
@@ -175,12 +171,9 @@
 
 	function rowActions(o: Order.Data) {
 		const actions: { label: string; onclick: () => void }[] = [];
-		if (needsAction(o)) {
-			actions.push({ label: 'Create payment', onclick: () => createPaymentFor(o) });
-			actions.push({ label: 'Mark settled', onclick: () => openMarkSettled(o) });
-		}
-		if (o.status === 'created' || o.status === 'failed') {
-			actions.push({ label: 'Check with Razorpay', onclick: () => openReconcile(o) });
+		// "Check with Razorpay" (openReconcile) is hidden for now; its code is kept.
+		if (o.status === 'unsettled') {
+			actions.push({ label: 'Retry settlement', onclick: () => openRetry(o) });
 		}
 		actions.push({
 			label: 'View member',
@@ -189,50 +182,49 @@
 		return actions;
 	}
 
-	// ---------- Manual settle, step 1: create the payment record(s) ----------
-	function createPaymentFor(o: Order.Data) {
-		const m = membersById.get(orderUserId(o));
-		goto('/payins/create', {
-			state: {
-				prefill: {
-					memberId: orderUserId(o),
-					memberSearchQuery: m ? formatMemberDisplay(m.name, m.member_id) : '',
-					amount: o.amount / 100,
-					referenceNumber: o.razorpay_payment_id ?? '',
-					paymentMode: o.payment_method ?? 'upi',
-					paymentType: o.payment_type,
-					paymentDate: formatToYYYYMMDD(o.paid_at ?? o.createdAt),
-					description: `Razorpay order ${o.razorpay_order_id}`,
-					returnTo: '/razorpay'
-				}
-			}
-		});
+	// ---------- Retry settlement for an unsettled order ----------
+	let retryingOrder = $state<Order.Data | null>(null);
+	let retryRemarks = $state('');
+	let retryLoading = $state(false);
+	let retryResult = $state<{ tone: 'success' | 'warning' | 'info' | 'error'; text: string } | null>(
+		null
+	);
+
+	function openRetry(o: Order.Data) {
+		retryingOrder = o;
+		retryRemarks = '';
+		retryResult = null;
 	}
 
-	// ---------- Manual settle, step 2: mark the order settled ----------
-	let settlingOrder = $state<Order.Data | null>(null);
-	let settleRemarks = $state('');
-	let settleLoading = $state(false);
-	let settleError = $state('');
-
-	function openMarkSettled(o: Order.Data) {
-		settlingOrder = o;
-		settleRemarks = '';
-		settleError = '';
-	}
-
-	async function confirmMarkSettled() {
-		if (!settlingOrder) return;
-		settleLoading = true;
-		settleError = '';
+	async function confirmRetry() {
+		if (!retryingOrder || retryLoading) return;
+		retryLoading = true;
+		retryResult = null;
 		try {
-			await ordersApi.markSettled({ id: settlingOrder._id, remarks: settleRemarks.trim() });
-			settlingOrder = null;
+			const res = await ordersApi.retrySettlement({
+				id: retryingOrder._id,
+				remarks: retryRemarks.trim()
+			});
+			if (res.status === 'settled') {
+				retryResult = { tone: 'success', text: res.message || 'Order settled.' };
+			} else if (res.status === 'unsettled') {
+				retryResult = {
+					tone: 'error',
+					text: res.order?.settlement_error || res.message || 'Retry failed.'
+				};
+			} else {
+				retryResult = { tone: 'info', text: res.message || 'Order is being settled.' };
+			}
 			loadOrders();
 		} catch (err: any) {
-			settleError = err?.response?.data?.message || 'Failed to mark order settled.';
+			const data = err?.response?.data;
+			const fieldError = data?.error ? Object.values(data.error)[0] : '';
+			retryResult = {
+				tone: 'error',
+				text: data?.message || (fieldError as string) || 'Failed to retry settlement.'
+			};
 		} finally {
-			settleLoading = false;
+			retryLoading = false;
 		}
 	}
 
@@ -415,55 +407,63 @@
 	</div>
 </div>
 
-<Modal open={!!settlingOrder} onClose={() => (settlingOrder = null)} title="Mark order settled">
-	{#if settlingOrder}
+<Modal open={!!retryingOrder} onClose={() => (retryingOrder = null)} title="Retry settlement">
+	{#if retryingOrder}
+		{@const done = retryResult !== null && retryResult.tone !== 'error'}
 		<div class="space-y-3 text-sm">
 			<div class="grid grid-cols-2 gap-3 rounded-md border border-gray-200 p-2.5">
 				<div>
 					<p class="text-xs text-gray-500">Member</p>
-					<p class="font-medium text-gray-900">{memberLabel(settlingOrder)}</p>
+					<p class="font-medium text-gray-900">{memberLabel(retryingOrder)}</p>
 				</div>
 				<div>
 					<p class="text-xs text-gray-500">Amount</p>
 					<p class="font-medium text-gray-900">
-						₹{(settlingOrder.amount / 100).toLocaleString()}
+						₹{(retryingOrder.amount / 100).toLocaleString()}
 					</p>
 				</div>
 				<div>
 					<p class="text-xs text-gray-500">Payment ID</p>
 					<p class="font-medium break-all text-gray-900">
-						{settlingOrder.razorpay_payment_id || '-'}
+						{retryingOrder.razorpay_payment_id || '-'}
 					</p>
 				</div>
 				<div>
 					<p class="text-xs text-gray-500">Paid on</p>
-					<p class="font-medium text-gray-900">{formatDate(settlingOrder.paid_at)}</p>
+					<p class="font-medium text-gray-900">{formatDate(retryingOrder.paid_at)}</p>
 				</div>
 			</div>
-			<p class="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
-				Marking settled does not create payments. Create the payment record(s) totalling ₹{(
-					settlingOrder.amount / 100
-				).toLocaleString()} first.
+			{#if retryingOrder.settlement_error}
+				<p class="rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">
+					{retryingOrder.settlement_error}
+				</p>
+			{/if}
+			<p class="text-xs text-gray-600">
+				Retry settlement? This will create payment receipts and update member dues.
 			</p>
 			<Input
-				id="settle-remarks"
+				id="retry-remarks"
 				label="Remarks"
-				bind:value={settleRemarks}
-				disabled={settleLoading}
+				bind:value={retryRemarks}
+				disabled={retryLoading || done}
 			/>
-			{#if settleError}
-				<p class="text-xs text-red-600">{settleError}</p>
+			{#if retryResult}
+				<p class="rounded-md border px-2.5 py-1.5 text-xs {RESULT_STYLES[retryResult.tone]}">
+					{retryResult.text}
+				</p>
 			{/if}
 			<div class="flex justify-end gap-2 border-t border-gray-200 pt-3">
 				<Button
 					variant="secondary"
 					size="sm"
-					onclick={() => (settlingOrder = null)}
-					disabled={settleLoading}>Cancel</Button
+					onclick={() => (retryingOrder = null)}
+					disabled={retryLoading}>{done ? 'Close' : 'Cancel'}</Button
 				>
-				<Button variant="primary" size="sm" onclick={confirmMarkSettled} disabled={settleLoading}>
-					{settleLoading ? 'Saving...' : 'Mark settled'}
-				</Button>
+				{#if !done}
+					<Button variant="primary" size="sm" onclick={confirmRetry} disabled={retryLoading}>
+						{retryLoading ? 'Retrying...' : 'Retry settlement'}
+					</Button>
+				{/if}
 			</div>
 		</div>
 	{/if}

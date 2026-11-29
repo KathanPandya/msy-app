@@ -25,14 +25,17 @@ class OrdersApi {
 	}
 
 	// Admin only. `id` is the order `_id`, not `razorpay_order_id`.
-	async markSettled({
+	async retrySettlement({
 		id,
 		remarks
 	}: {
 		id: string;
 		remarks?: string;
-	}): Promise<{ success: boolean; message: string; order: Order.Data }> {
-		const response = await axios.put(`/api/orders/${id}/mark-settled`, remarks ? { remarks } : {});
+	}): Promise<Order.RetrySettlementResponse> {
+		const response = await axios.post(
+			`/api/orders/${id}/retry-settlement`,
+			remarks ? { remarks } : {}
+		);
 		return response.data;
 	}
 
