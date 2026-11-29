@@ -3,6 +3,7 @@
 	import Button from '$lib/components/ui/Button.svelte';
 	import { getMemberStatusLabel } from '$lib/constants/app-constants';
 	import familiesApi from '$lib/endpoints/familiesApi';
+	import FamilyDueSummary from '$lib/components/other/FamilyDueSummary.svelte';
 	import type { Family } from '$lib/types/family';
 	import { formatMemberDisplay } from '$lib/utilities/memberId';
 	import { onMount } from 'svelte';
@@ -61,9 +62,7 @@
 	const head = $derived(
 		family?.members.find((m) => m.id === family?.managerId) || family?.members[0]
 	);
-	const netDue = $derived(
-		(family?.members || []).reduce((s, m) => s + (m.outstanding_amount ?? 0), 0)
-	);
+	const netDue = $derived(family?.family_due?.amount ?? 0);
 	const addable = $derived(
 		(family?.addable || []).map((m) => ({
 			id: m.id,
@@ -161,8 +160,11 @@
 			<h2 class="text-xl font-semibold text-gray-900">Family</h2>
 			<p class="mt-1 text-sm text-gray-600">
 				Head: <strong>{head ? formatMemberDisplay(head.name, head.member_id) : '—'}</strong> · {family
-					.members.length} member{family.members.length === 1 ? '' : 's'} · {dueLabel(netDue)}
+					.members.length} member{family.members.length === 1 ? '' : 's'}
 			</p>
+			<div class="mt-3">
+				<FamilyDueSummary amount={netDue} familyDue={family.family_due} members={family.members} />
+			</div>
 			{#if headInactive}
 				<p class="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
 					⚠ This family's head is not active. Make an active member the head so they can view the

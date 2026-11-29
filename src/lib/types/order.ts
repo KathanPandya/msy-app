@@ -49,4 +49,6 @@ export namespace Order {
 	export type ReconcileResponse =
 		| { success: true; status: 'settled'; message: string; order: Data; payments: Payment.Get[] }
 		| { success: true; status: 'unsettled' | 'processing'; message: string; order: Data };
+
+	export type RetrySettlementResponse = ReconcileResponse;
 }
