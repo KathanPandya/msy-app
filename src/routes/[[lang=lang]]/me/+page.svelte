@@ -346,7 +346,7 @@
 		{/if}
 	</section>
 
-	<!-- Screenshot proof only applies to the manual UPI flow — Razorpay verifies itself. -->
+	<!-- Screenshot upload hidden for now; the code below is kept.
 	{#if showCustomPayButton && familyTotalDue > 0}
 		<section class="rounded-lg border border-blue-200 bg-blue-50/50 p-3 shadow-sm">
 			<div class="flex items-center gap-2">
@@ -431,7 +431,7 @@
 				{/if}
 			</div>
 		</section>
-	{/if}
+	{/if} -->
 
 	<InstallAppCard {lang} />
 {/if}
