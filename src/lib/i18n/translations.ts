@@ -11,6 +11,7 @@ export const dict = {
 	greeting: { en: 'Hi, {name}', guj: 'નમસ્તે, {name}' },
 	amountDue: { en: 'Amount due', guj: 'બાકી રકમ' },
 	creditBalance: { en: 'Credit balance', guj: 'જમા રકમ' },
+	amountFrom: { en: 'From', guj: 'આમના તરફથી' },
 	toBePaid: { en: 'to be paid', guj: 'ચૂકવવાની બાકી' },
 	inCredit: { en: 'in credit', guj: 'જમા' },
 	allSettled: { en: 'All settled ✓', guj: 'સંપૂર્ણ ચૂકવેલ ✓' },

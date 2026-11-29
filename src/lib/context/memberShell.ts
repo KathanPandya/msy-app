@@ -10,6 +10,7 @@ const MEMBER_SHELL_KEY = Symbol('member-shell');
 export type MemberShellState = {
 	isHead: boolean;
 	familyMembers: Family.MemberSummary[];
+	familyDue: Family.Due | null;
 	isLoadingFamily: boolean;
 };
 

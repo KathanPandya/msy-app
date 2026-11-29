@@ -19,17 +19,26 @@ export namespace Family {
 		entry_date?: string;
 	};
 
+	// Computed by the backend; amount > 0 due, < 0 credit, 0 settled.
+	export type Due = {
+		amount: number;
+		member_ids: string[];
+		from_all_members: boolean;
+	};
+
 	export type ListItem = {
 		clubId: string;
 		managerId: string | null;
 		memberCount: number;
 		members: MemberSummary[];
+		family_due: Due;
 	};
 
 	export type Detail = {
 		clubId: string;
 		managerId: string | null;
 		members: MemberSummary[];
+		family_due: Due;
 		addable: MemberSummary[];
 	};
 
@@ -43,6 +52,12 @@ export namespace Family {
 
 	export type MeResponse = {
 		success: boolean;
-		family: { clubId: string; isHead: boolean; headId: string; members: MemberSummary[] } | null;
+		family: {
+			clubId: string;
+			isHead: boolean;
+			headId: string;
+			members: MemberSummary[];
+			family_due: Due;
+		} | null;
 	};
 }

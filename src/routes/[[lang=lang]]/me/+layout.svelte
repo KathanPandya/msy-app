@@ -19,6 +19,7 @@
 	const shell: MemberShellState = $state({
 		isHead: false,
 		familyMembers: [],
+		familyDue: null,
 		isLoadingFamily: false
 	});
 	setMemberShellContext(shell);
@@ -39,6 +40,7 @@
 		const cached = getCachedFamilyMe(userId);
 		if (cached) {
 			shell.familyMembers = cached.family?.members ?? [];
+			shell.familyDue = cached.family?.family_due ?? null;
 			shell.isHead = cached.family?.isHead ?? false;
 			return;
 		}
@@ -49,10 +51,12 @@
 			.then((res) => {
 				setCachedFamilyMe(userId, res);
 				shell.familyMembers = res.family?.members ?? [];
+				shell.familyDue = res.family?.family_due ?? null;
 				shell.isHead = res.family?.isHead ?? false;
 			})
 			.catch(() => {
 				shell.familyMembers = [];
+				shell.familyDue = null;
 				shell.isHead = false;
 			})
 			.finally(() => {

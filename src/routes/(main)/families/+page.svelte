@@ -97,7 +97,7 @@
 	}
 
 	function netDue(f: Family.ListItem) {
-		return f.members.reduce((s, m) => s + (m.outstanding_amount ?? 0), 0);
+		return f.family_due?.amount ?? 0;
 	}
 
 	function dueLabel(n: number) {
