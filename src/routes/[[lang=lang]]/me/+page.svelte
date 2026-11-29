@@ -16,6 +16,7 @@
 	import EmailVerifyPrompt from '$lib/components/other/EmailVerifyPrompt.svelte';
 	import SetPinBanner from '$lib/components/other/SetPinBanner.svelte';
 	import InstallAppCard from '$lib/components/other/InstallAppCard.svelte';
+	import FamilyDueSummary from '$lib/components/other/FamilyDueSummary.svelte';
 	import coreApi from '$lib/endpoints/coreApi';
 	import familiesApi from '$lib/endpoints/familiesApi';
 	import { clearMeCache, setCachedFamilyMe } from '$lib/utilities/meCache';
@@ -26,13 +27,6 @@
 
 	const user = $derived($authStore.userAllInfo?.user);
 
-	function amountLabel(n: number) {
-		if (n > 0) return { value: `₹${n}`, sub: t(lang, 'toBePaid'), color: 'text-red-700' };
-		if (n < 0)
-			return { value: `₹${Math.abs(n)}`, sub: t(lang, 'inCredit'), color: 'text-green-700' };
-		return { value: '₹0', sub: t(lang, 'allSettled'), color: 'text-gray-800' };
-	}
-
 	function familyDueLabel(n: number | undefined) {
 		const amt = n ?? 0;
 		if (amt > 0) return { text: `₹${amt} ${t(lang, 'due')}`, color: 'text-red-700' };
@@ -42,21 +36,8 @@
 
 	const amount = $derived(user?.outstanding_amount ?? 0);
 
-	// Total outstanding across the whole family (familyMembers includes the
-	// logged-in member) — shown as the due amount and used to prefill the pay
-	// amount so the head can settle everyone at once, not just their own balance.
-	const familyTotalDue = $derived(
-		shell.familyMembers.length
-			? shell.familyMembers.reduce((sum, m) => sum + (m.outstanding_amount ?? 0), 0)
-			: amount
-	);
-	const due = $derived(amountLabel(familyTotalDue));
-
-	// The heading above the figure shouldn't call it "due" once it's a credit
-	// balance — that only makes sense when money is actually owed.
-	const amountHeading = $derived(
-		familyTotalDue < 0 ? t(lang, 'creditBalance') : t(lang, 'amountDue')
-	);
+	// Family total comes from the backend (family_due); solo members use their own balance.
+	const familyTotalDue = $derived(shell.familyDue ? shell.familyDue.amount : amount);
 
 	// Amount the user will pay — always the family's total due; editing
 	// happens on the dedicated per-app page after picking a UPI app.
@@ -133,6 +114,7 @@
 			authStore.updateUser(info);
 			setCachedFamilyMe(userId, family);
 			shell.familyMembers = family.family?.members ?? [];
+			shell.familyDue = family.family?.family_due ?? null;
 		} catch {
 			// Stale numbers until next load — payment itself is already recorded.
 		}
@@ -253,13 +235,12 @@
 
 	<section class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
 		<div class="flex items-center justify-between gap-2">
-			<div>
-				<div class="flex items-baseline gap-2">
-					<p class="text-xs font-medium text-gray-500">{amountHeading}</p>
-					<p class="text-xs text-gray-500">{due.sub}</p>
-				</div>
-				<p class={`mt-0.5 text-2xl font-bold ${due.color}`}>{due.value}</p>
-			</div>
+			<FamilyDueSummary
+				{lang}
+				amount={familyTotalDue}
+				familyDue={shell.familyDue}
+				members={shell.familyMembers}
+			/>
 
 			{#if showCustomPayButton}
 				<!-- Pay button — custom UPI app picker flow, always visible regardless of due/credit/settled status. -->
@@ -365,7 +346,7 @@
 		{/if}
 	</section>
 
-	<!-- Screenshot proof only applies to the manual UPI flow — Razorpay verifies itself. -->
+	<!-- Screenshot upload hidden for now; the code below is kept.
 	{#if showCustomPayButton && familyTotalDue > 0}
 		<section class="rounded-lg border border-blue-200 bg-blue-50/50 p-3 shadow-sm">
 			<div class="flex items-center gap-2">
@@ -450,7 +431,7 @@
 				{/if}
 			</div>
 		</section>
-	{/if}
+	{/if} -->
 
 	<InstallAppCard {lang} />
 {/if}

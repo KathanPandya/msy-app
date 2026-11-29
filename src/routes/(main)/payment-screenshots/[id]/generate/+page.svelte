@@ -151,7 +151,7 @@
 	}
 
 	// Step-by-step: received -> each family member's due cleared in order ->
-	// leftover -> split equally. Built straight from settlementOrder + the
+	// leftover -> ₹100 blocks. Built straight from settlementOrder + the
 	// per-settlement from_outstanding/from_equal_split the backend computed.
 	const dueSteps = $derived.by(() => {
 		if (!preview) return [];
@@ -322,7 +322,7 @@
 				>
 					<span>
 						₹{preview.summary.amountReceived.toLocaleString()} received — ₹{preview.summary.amountUsedToClearDues.toLocaleString()}
-						cleared existing dues, ₹{preview.summary.leftoverAmount.toLocaleString()} split equally across
+						cleared existing dues, ₹{preview.summary.leftoverAmount.toLocaleString()} given in ₹100 blocks across
 						{preview.summary.leftoverSplitAcross} family member{preview.summary
 							.leftoverSplitAcross === 1
 							? ''
@@ -510,7 +510,7 @@
 							class="absolute top-0.5 -left-[21px] h-3 w-3 rounded-full border-2 border-white bg-gray-900 ring-2 ring-gray-200"
 						></span>
 						<p class="text-xs font-medium text-gray-500">
-							Leftover — split equally across {preview.summary.leftoverSplitAcross}
+							Leftover — given in ₹100 blocks across {preview.summary.leftoverSplitAcross}
 						</p>
 						<p class="text-base font-semibold text-gray-900">
 							₹{preview.summary.leftoverAmount.toLocaleString()}
@@ -524,7 +524,7 @@
 								class="{step.color} absolute top-0.5 -left-[21px] h-3 w-3 rounded-full border-2 border-white ring-2 ring-gray-200"
 							></span>
 							<div class="flex items-center justify-between gap-3">
-								<p class="text-sm text-gray-900">{step.name} — equal share</p>
+								<p class="text-sm text-gray-900">{step.name} — leftover share</p>
 								<p class="text-sm font-semibold text-green-700">+₹{step.amount.toLocaleString()}</p>
 							</div>
 						</div>
