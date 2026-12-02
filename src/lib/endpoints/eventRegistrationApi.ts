@@ -32,6 +32,47 @@ class EventRegistrationApi {
 		return response.data;
 	}
 
+	async adminList({
+		params
+	}: {
+		params: {
+			status: EventRegistration.AdminFilter;
+			search?: string;
+			page: number;
+			limit: number;
+		};
+	}): Promise<EventRegistration.AdminListResponse> {
+		const response = await axios.get('/api/admin/event-registrations', { params });
+		return response.data;
+	}
+
+	async adminDetail({
+		id
+	}: {
+		id: string;
+	}): Promise<{ success: boolean; data: EventRegistration.AdminDetail }> {
+		const response = await axios.get(`/api/admin/event-registrations/${id}`);
+		return response.data;
+	}
+
+	async adminExport({
+		params
+	}: {
+		params: { status: EventRegistration.AdminFilter; search?: string };
+	}): Promise<{ success: boolean; data: EventRegistration.AdminExportRow[] }> {
+		const response = await axios.get('/api/admin/event-registrations/export', { params });
+		return response.data;
+	}
+
+	async adminDistricts({
+		params
+	}: {
+		params: { status: EventRegistration.AdminFilter };
+	}): Promise<{ success: boolean; data: EventRegistration.DistrictGroup[] }> {
+		const response = await axios.get('/api/admin/event-registrations/districts', { params });
+		return response.data;
+	}
+
 	async checkinDetail({
 		token
 	}: {

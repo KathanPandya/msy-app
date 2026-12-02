@@ -52,6 +52,66 @@ export namespace EventRegistration {
 		prefill: { name: string; email?: string; contact: string };
 	};
 
+	export type AdminFilter = Status | 'all';
+
+	export type AdminListRow = {
+		id: string;
+		status: Status;
+		head: { name: string; mobile: string; city: string };
+		member_count: number;
+		checked_in_count: number;
+		total_amount: number;
+		paid_at: string | null;
+		created_at: string;
+	};
+
+	export type AdminSummary = {
+		paid_families: number;
+		paid_members: number;
+		amount_collected: number;
+		pending_families: number;
+		checked_in_members: number;
+	};
+
+	export type AdminListResponse = {
+		success: boolean;
+		data: AdminListRow[];
+		page: number;
+		limit: number;
+		total: number;
+		counts: Partial<Record<AdminFilter, number>>;
+		summary: AdminSummary;
+	};
+
+	export type AdminDetail = Data & {
+		created_at: string;
+		razorpay_order_id: string | null;
+		razorpay_payment_id: string | null;
+	};
+
+	export type AdminExportRow = Member & {
+		registration_id: string;
+		registration_status: Status;
+		head_name: string;
+		paid_at: string | null;
+	};
+
+	export type DistrictMember = {
+		id: string;
+		registration_id: string;
+		name: string;
+		head_name: string;
+		city: string;
+		pincode: string;
+	};
+
+	// district and state are null for pincodes not in the India Post directory.
+	export type DistrictGroup = {
+		district: string | null;
+		state: string | null;
+		members: DistrictMember[];
+	};
+
 	export type VerifyPayload = {
 		razorpay_order_id: string;
 		razorpay_payment_id: string;
