@@ -167,6 +167,114 @@
 		return total > 0 ? Math.round((value / total) * 100) : 0;
 	}
 
+	// Collection (msy_contribution) — yearly / monthly / daily, click a bar to zoom in
+	type CollectionView = 'yearly' | 'monthly' | 'daily';
+	const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+	const VIEWS: CollectionView[] = ['yearly', 'monthly', 'daily'];
+	const PAYMENT_TYPES = [
+		{ value: 'msy_contribution', label: 'MSY Contribution' },
+		{ value: 'membership_fee', label: 'Membership Fee' }
+	];
+	let collectionTypes = $state<string[]>(['msy_contribution']);
+
+	// At least one type stays ticked: the last one can't be unticked
+	function toggleCollectionType(type: string) {
+		if (collectionTypes.includes(type)) {
+			if (collectionTypes.length > 1) collectionTypes = collectionTypes.filter((t) => t !== type);
+		} else {
+			collectionTypes = [...collectionTypes, type];
+		}
+	}
+
+	const thisYear = new Date().getFullYear();
+	const thisMonth = new Date().getMonth() + 1;
+
+	let collectionView = $state<CollectionView>('yearly');
+	let collectionYear = $state(thisYear);
+	let collectionMonth = $state(thisMonth);
+	let collectionFirstYear = $state(thisYear); // year of the first payment, from the API
+	let collectionLoading = $state(false);
+	let collectionError = $state('');
+	let collection = $state<{ total: number; rows: { key: number; amount: number }[] }>({
+		total: 0,
+		rows: []
+	});
+
+	const collectionMax = $derived(Math.max(0, ...collection.rows.map((r) => r.amount)));
+	const yearlyPeriod = $derived(
+		collection.rows.length
+			? `${collection.rows[0].key} – ${collection.rows[collection.rows.length - 1].key}`
+			: 'All years'
+	);
+
+	// Dropdown options: first payment year till now (newest first); no future months
+	const yearOptions = $derived(
+		Array.from({ length: thisYear - collectionFirstYear + 1 }, (_, i) => thisYear - i)
+	);
+	const monthOptions = $derived(
+		Array.from({ length: collectionYear === thisYear ? thisMonth : 12 }, (_, i) => i + 1)
+	);
+
+	function isFutureMonth(month: number): boolean {
+		return collectionYear === thisYear && month > thisMonth;
+	}
+
+	// Changing the year must not leave a future month selected
+	function setCollectionYear(year: number) {
+		collectionYear = year;
+		if (isFutureMonth(collectionMonth)) collectionMonth = thisMonth;
+	}
+
+	function collectionLabel(key: number): string {
+		return collectionView === 'monthly' ? MONTHS[key - 1] : String(key);
+	}
+
+	// Short value for the top of a bar: 12K, 1.2L, 3.4Cr
+	function formatCompact(amount: number): string {
+		return new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(
+			amount
+		);
+	}
+
+	// Zoom in one step: year -> its months, month -> its days
+	function zoomIn(key: number) {
+		if (collectionView === 'yearly') {
+			setCollectionYear(key);
+			collectionView = 'monthly';
+		} else if (collectionView === 'monthly') {
+			collectionMonth = key;
+			collectionView = 'daily';
+		}
+	}
+
+	$effect(() => {
+		const params = {
+			view: collectionView,
+			year: collectionView === 'yearly' ? undefined : collectionYear,
+			month: collectionView === 'daily' ? collectionMonth : undefined,
+			types: collectionTypes.join(',')
+		};
+		let stale = false; // ignore an older response if the view changed meanwhile
+		collectionLoading = true;
+		collectionError = '';
+		dashboardApi
+			.getCollection(params)
+			.then((res) => {
+				if (stale) return;
+				collection = res.data;
+				collectionFirstYear = res.data.firstYear ?? thisYear;
+			})
+			.catch((error) => {
+				if (stale) return;
+				console.error('Failed to fetch collection:', error);
+				collectionError = 'Failed to load collection';
+			})
+			.finally(() => {
+				if (!stale) collectionLoading = false;
+			});
+		return () => (stale = true);
+	});
+
 	// Financial progress percentage
 	const collectionProgress = $derived(
 		calculatePercentage(dashboardData.financial.totalCollected, dashboardData.financial.target)
@@ -184,158 +292,227 @@
 	</div>
 {:else}
 	<div class="space-y-4">
-		<!-- Header -->
-		<div class="mb-2">
-			<h1 class="text-3xl font-bold text-gray-900">Dashboard</h1>
-			<p class="mt-1 text-gray-600">Overview of your organization</p>
-		</div>
-
-		<!-- Member Statistics -->
+		<!-- Member Statistics: one compact strip -->
 		<div>
-			<h2 class="mb-3 text-lg font-semibold text-gray-900">Member Statistics</h2>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-				<!-- Total Members -->
-				<button
-					type="button"
-					onclick={() => navigateToMembers()}
-					class="group rounded-xl border border-gray-200 bg-white p-4 text-left transition-shadow hover:shadow-lg"
-				>
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-blue-100 p-2 transition-colors group-hover:bg-blue-200">
-							<Users class="h-5 w-5 text-blue-600" />
-						</div>
-					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Total Members</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{dashboardData.members.total.toLocaleString()}
-					</p>
-				</button>
-
-				<!-- Active Members -->
-				<button
-					type="button"
-					onclick={() => navigateToMembers('active')}
-					class="group rounded-xl border border-gray-200 bg-white p-4 text-left transition-shadow hover:shadow-lg"
-				>
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-green-100 p-2 transition-colors group-hover:bg-green-200">
-							<UserCheck class="h-5 w-5 text-green-600" />
-						</div>
-					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Active</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{dashboardData.members.active.toLocaleString()}
-					</p>
-					<p class="mt-2 text-xs text-green-600">
-						{calculatePercentage(dashboardData.members.active, dashboardData.members.total)}% of
-						total
-					</p>
-				</button>
-
-				<!-- Deceased Members -->
-				<button
-					type="button"
-					onclick={() => navigateToMembers('dead')}
-					class="group rounded-xl border border-gray-200 bg-white p-4 text-left transition-shadow hover:shadow-lg"
-				>
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-red-100 p-2 transition-colors group-hover:bg-red-200">
-							<UserX class="h-5 w-5 text-red-600" />
-						</div>
-					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Deceased</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{dashboardData.members.deceased.toLocaleString()}
-					</p>
-				</button>
-
-				<!-- Cancelled Members -->
-				<button
-					type="button"
-					onclick={() => navigateToMembers('voluntary-retired')}
-					class="group rounded-xl border border-gray-200 bg-white p-4 text-left transition-shadow hover:shadow-lg"
-				>
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-orange-100 p-2 transition-colors group-hover:bg-orange-200">
-							<UserMinus class="h-5 w-5 text-orange-600" />
-						</div>
-					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Voluntary Retired</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{dashboardData.members.retired.toLocaleString()}
-					</p>
-				</button>
-
-				<!-- Inactive Members -->
-				<button
-					type="button"
-					onclick={() => navigateToMembers('removed')}
-					class="group rounded-xl border border-gray-200 bg-white p-4 text-left transition-shadow hover:shadow-lg"
-				>
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-gray-100 p-2 transition-colors group-hover:bg-gray-200">
-							<UserCircle class="h-5 w-5 text-gray-600" />
-						</div>
-					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Removed</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{dashboardData.members.removed.toLocaleString()}
-					</p>
-				</button>
+			<h2 class="mb-3 text-lg font-semibold text-gray-900">Members</h2>
+			<div
+				class="grid grid-cols-2 divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm sm:grid-cols-3 lg:grid-cols-5 lg:divide-x"
+			>
+				{#each [
+					{ label: 'Total', value: dashboardData.members.total, filter: undefined, icon: Users, color: 'text-blue-600 bg-blue-50' },
+					{ label: 'Active', value: dashboardData.members.active, filter: 'active', icon: UserCheck, color: 'text-green-600 bg-green-50' },
+					{ label: 'Deceased', value: dashboardData.members.deceased, filter: 'dead', icon: UserX, color: 'text-red-600 bg-red-50' },
+					{ label: 'Voluntary Retired', value: dashboardData.members.retired, filter: 'voluntary-retired', icon: UserMinus, color: 'text-orange-600 bg-orange-50' },
+					{ label: 'Removed', value: dashboardData.members.removed, filter: 'removed', icon: UserCircle, color: 'text-gray-600 bg-gray-100' }
+				] as stat}
+					{@const Icon = stat.icon}
+					<button
+						type="button"
+						onclick={() => navigateToMembers(stat.filter)}
+						class="flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50"
+					>
+						<span class="rounded-lg p-2 {stat.color}">
+							<Icon class="h-4 w-4" />
+						</span>
+						<span class="min-w-0">
+							<span class="block truncate text-xs font-medium text-gray-500">{stat.label}</span>
+							<span class="block text-lg leading-tight font-bold text-gray-900">
+								{stat.value.toLocaleString()}
+								{#if stat.filter === 'active'}
+									<span class="ml-1 text-xs font-medium text-green-600">
+										{calculatePercentage(stat.value, dashboardData.members.total)}%
+									</span>
+								{/if}
+							</span>
+						</span>
+					</button>
+				{/each}
 			</div>
 		</div>
 
-		<!-- Financial Overview -->
+		<!-- Total Collected -->
+		<!-- Hidden for now: does not match the yearly collection total
+		<div class="rounded-xl border border-gray-200 bg-white p-4">
+			<div class="mb-3 flex items-center justify-between">
+				<div class="rounded-lg bg-green-100 p-2">
+					<IndianRupee class="h-5 w-5 text-green-600" />
+				</div>
+			</div>
+			<p class="mb-1 text-sm font-medium text-gray-600">Total Collected</p>
+			<p class="text-2xl font-bold text-gray-900">
+				{formatCurrency(dashboardData.financial.totalCollected)}
+			</p>
+			<p class="mt-2 text-xs text-gray-500">Till date</p>
+		</div> -->
+
+		<!-- Collection Progress -->
+		<!-- Hidden for now: does not match the yearly collection total
+		<div class="rounded-xl border border-gray-200 bg-white p-4">
+			<p class="mb-3 text-sm font-medium text-gray-600">Collection Progress</p>
+			<div class="mb-4">
+				<div class="mb-2 flex items-center justify-between">
+					<span class="text-2xl font-bold text-gray-900">{collectionProgress}%</span>
+					<span class="text-sm text-gray-600"
+						>of {formatCurrency(dashboardData.financial.target)}</span
+					>
+				</div>
+				<div class="h-3 w-full rounded-full bg-gray-200">
+					<div
+						class="h-3 rounded-full bg-gradient-to-r from-green-500 to-green-600 transition-all duration-500"
+						style="width: {collectionProgress}%"
+					></div>
+				</div>
+			</div>
+			<p class="text-xs text-gray-500">Target achievement</p>
+		</div> -->
+		<!-- Collection (MSY Contribution) -->
 		<div>
-			<h2 class="mb-3 text-lg font-semibold text-gray-900">Financial Overview</h2>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-				<!-- Total Collected -->
-				<div class="rounded-xl border border-gray-200 bg-white p-4">
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-green-100 p-2">
-							<IndianRupee class="h-5 w-5 text-green-600" />
+			<h2 class="mb-3 text-lg font-semibold text-gray-900">Collection</h2>
+			<!-- Pending Amount -->
+			<div
+				class="mb-3 flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm"
+			>
+				<span class="rounded-lg bg-orange-50 p-2 text-orange-600">
+					<TriangleAlert class="h-4 w-4" />
+				</span>
+				<span class="min-w-0 flex-1">
+					<span class="block text-xs font-medium text-gray-500">Pending Collection</span>
+					<span class="block text-xs text-gray-400">Remaining to collect</span>
+				</span>
+				<span class="text-lg font-bold text-gray-900">
+					{formatCurrency(dashboardData.financial.pending)}
+				</span>
+			</div>
+			<div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+				<!-- Header: total + view switch -->
+				<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+					<div>
+						<div
+							class="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gray-500 uppercase"
+						>
+							<span>Collection ·</span>
+							{#if collectionView === 'yearly'}
+								<span>{yearlyPeriod}</span>
+							{:else}
+								{#if collectionView === 'daily'}
+									<select
+										value={collectionMonth}
+										onchange={(e) => (collectionMonth = Number(e.currentTarget.value))}
+										class="cursor-pointer rounded-md border border-gray-200 bg-gray-50 py-0.5 pr-6 pl-2 text-xs font-semibold text-gray-700 uppercase hover:bg-gray-100 focus:border-blue-400 focus:ring-0"
+									>
+										{#each monthOptions as m}
+											<option value={m}>{MONTHS[m - 1]}</option>
+										{/each}
+									</select>
+								{/if}
+								<select
+									value={collectionYear}
+									onchange={(e) => setCollectionYear(Number(e.currentTarget.value))}
+									class="cursor-pointer rounded-md border border-gray-200 bg-gray-50 py-0.5 pr-6 pl-2 text-xs font-semibold text-gray-700 hover:bg-gray-100 focus:border-blue-400 focus:ring-0"
+								>
+									{#each yearOptions as y}
+										<option value={y}>{y}</option>
+									{/each}
+								</select>
+							{/if}
+						</div>
+						<p class="mt-1 text-3xl font-bold tracking-tight text-gray-900">
+							{formatCurrency(collection.total)}
+						</p>
+						{#if collectionView !== 'daily'}
+							<p class="mt-1 text-xs text-gray-400">Click a bar to see more detail</p>
+						{/if}
+					</div>
+					<div class="flex flex-wrap items-center gap-3">
+						<!-- Payment type filter -->
+						<div class="flex flex-wrap gap-2">
+							{#each PAYMENT_TYPES as t}
+								{@const checked = collectionTypes.includes(t.value)}
+								{@const locked = checked && collectionTypes.length === 1}
+								<label
+									class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors select-none {checked
+										? 'border-blue-200 bg-blue-50 text-blue-700'
+										: 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'} {locked
+										? 'cursor-not-allowed'
+										: 'cursor-pointer'}"
+									title={locked ? 'At least one type must be selected' : ''}
+								>
+									<input
+										type="checkbox"
+										{checked}
+										disabled={locked}
+										onchange={() => toggleCollectionType(t.value)}
+										class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-0 disabled:opacity-100"
+									/>
+									{t.label}
+								</label>
+							{/each}
+						</div>
+						<div class="inline-flex rounded-xl bg-gray-100 p-1">
+							{#each VIEWS as v}
+								<button
+									type="button"
+									onclick={() => (collectionView = v)}
+									class="rounded-lg px-4 py-1.5 text-sm font-medium capitalize transition-all {collectionView ===
+									v
+										? 'bg-white text-gray-900 shadow-sm'
+										: 'text-gray-500 hover:text-gray-800'}"
+								>
+									{v}
+								</button>
+							{/each}
 						</div>
 					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Total Collected</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{formatCurrency(dashboardData.financial.totalCollected)}
-					</p>
-					<p class="mt-2 text-xs text-gray-500">Till date</p>
 				</div>
 
-				<!-- Pending Amount -->
-				<div class="rounded-xl border border-gray-200 bg-white p-4">
-					<div class="mb-3 flex items-center justify-between">
-						<div class="rounded-lg bg-orange-100 p-2">
-							<TriangleAlert class="h-5 w-5 text-orange-600" />
-						</div>
-					</div>
-					<p class="mb-1 text-sm font-medium text-gray-600">Pending Collection</p>
-					<p class="text-2xl font-bold text-gray-900">
-						{formatCurrency(dashboardData.financial.pending)}
-					</p>
-					<p class="mt-2 text-xs text-gray-500">Remaining to collect</p>
-				</div>
+				{#if collectionError}
+					<p class="py-16 text-center text-sm text-red-600">{collectionError}</p>
+				{:else}
+					<!-- Bar chart -->
+					<div class="overflow-x-auto">
+						<div
+							class="relative transition-opacity {collectionLoading ? 'opacity-40' : ''}"
+							style="min-width: {collection.rows.length * 36}px"
+						>
+							<!-- Grid lines -->
+							<div class="pointer-events-none absolute inset-x-0 top-6 bottom-7 flex flex-col justify-between">
+								{#each [0, 1, 2, 3] as _}
+									<div class="border-t border-dashed border-gray-100"></div>
+								{/each}
+							</div>
 
-				<!-- Collection Progress -->
-				<div class="rounded-xl border border-gray-200 bg-white p-4">
-					<p class="mb-3 text-sm font-medium text-gray-600">Collection Progress</p>
-					<div class="mb-4">
-						<div class="mb-2 flex items-center justify-between">
-							<span class="text-2xl font-bold text-gray-900">{collectionProgress}%</span>
-							<span class="text-sm text-gray-600"
-								>of {formatCurrency(dashboardData.financial.target)}</span
-							>
-						</div>
-						<div class="h-3 w-full rounded-full bg-gray-200">
-							<div
-								class="h-3 rounded-full bg-gradient-to-r from-green-500 to-green-600 transition-all duration-500"
-								style="width: {collectionProgress}%"
-							></div>
+							<div class="relative flex h-72 items-end gap-1.5 pt-6 pb-7">
+								{#each collection.rows as row (row.key)}
+									<button
+										type="button"
+										disabled={collectionView === 'daily' ||
+											(collectionView === 'monthly' && isFutureMonth(row.key))}
+										onclick={() => zoomIn(row.key)}
+										title="{collectionLabel(row.key)}: {formatCurrency(row.amount)}"
+										class="group relative flex h-full flex-1 flex-col items-center justify-end enabled:cursor-pointer"
+									>
+										<span
+											class="mb-1 text-[11px] font-semibold whitespace-nowrap {row.amount > 0
+												? 'text-gray-700'
+												: 'text-gray-300'}"
+										>
+											{formatCompact(row.amount)}
+										</span>
+										<div
+											class="w-full max-w-12 rounded-t-md bg-gradient-to-t from-blue-500 to-indigo-400 transition-all duration-500 group-enabled:group-hover:from-blue-600 group-enabled:group-hover:to-indigo-500"
+											style="height: {collectionMax > 0 ? (row.amount / collectionMax) * 100 : 0}%; min-height: 2px"
+										></div>
+										<span
+											class="absolute -bottom-6 text-[11px] font-medium text-gray-500 group-enabled:group-hover:text-gray-900"
+										>
+											{collectionLabel(row.key)}
+										</span>
+									</button>
+								{/each}
+							</div>
 						</div>
 					</div>
-					<p class="text-xs text-gray-500">Target achievement</p>
-				</div>
+				{/if}
 			</div>
 		</div>
 

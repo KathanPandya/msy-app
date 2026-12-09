@@ -10,7 +10,7 @@ class PaymentApi {
 		endDate?: string;
 		skip?: number;
 		limit?: number;
-	}): Promise<{ data: Payment.List; total?: number; success: boolean }> {
+	}): Promise<{ data: Payment.List; total?: number; summary?: any; success: boolean }> {
 		const response = await axios.get('api/payment', {
 			params: {
 				startDate: queryParams.startDate,
