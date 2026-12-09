@@ -3,7 +3,7 @@
 // back and forth). Cleared whenever payment data can change server-side.
 import type { Payment } from '$lib/types/payment';
 
-type PaymentsResult = { data: Payment.List; total?: number; success: boolean; message?: string };
+type PaymentsResult = { data: Payment.List; total?: number; summary?: any; success: boolean; message?: string };
 
 const cache = new Map<string, PaymentsResult>();
 
