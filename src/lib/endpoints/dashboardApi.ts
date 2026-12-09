@@ -6,6 +6,16 @@ class DashboardApi {
 		return response.data;
 	}
 
+	async getCollection(params: {
+		view: 'yearly' | 'monthly' | 'daily';
+		year?: number;
+		month?: number;
+		types?: string; // comma-separated payment types
+	}): Promise<any> {
+		const response = await axios.get('api/admin/collection', { params });
+		return response.data;
+	}
+
 	async downloadBackup(): Promise<{ blob: Blob; filename: string }> {
 		try {
 			const response = await axios.get('api/admin/export/backup', {

@@ -32,6 +32,14 @@
 
 	// Convert to $state (Svelte 5)
 	let paymentList = $state<Payment.List>([]);
+	// Whole date range (from the backend), not just the loaded page.
+	type PaymentSummary = {
+		count: number;
+		amount: number;
+		byMode: { mode: string; count: number; amount: number }[];
+		highest: { _id: string; userId: string; amount: number; date: string; payment_mode: string } | null;
+	};
+	let summary = $state<PaymentSummary | null>(null);
 	let isLoading = $state(true);
 	let showFilters = $state(false);
 	let errors = $state({ startDate: '', endDate: '' });
@@ -169,6 +177,13 @@
 
 	async function getPayments(skipOverride?: number, limitOverride?: number) {
 		errorMessage = '';
+		const res = await fetchPayments(skipOverride, limitOverride);
+		// Every page carries the same range summary; the first page is enough.
+		if ((skipOverride ?? 0) === 0) summary = res?.summary ?? null;
+		return res;
+	}
+
+	async function fetchPayments(skipOverride?: number, limitOverride?: number) {
 		try {
 			const skip = skipOverride ?? currentPage * limitPerPage;
 			// Never ask the API for more rows than the largest step size the
@@ -389,6 +404,17 @@
 			{ label: 'Delete', onclick: () => openDelete(row), danger: true }
 		];
 	}
+
+	const MODE_LABELS: Record<string, string> = Object.fromEntries(
+		APP_CONSTANTS.PAYMENT_MODES.filter((m) => m.key).map((m) => [m.key, m.label])
+	);
+	const formatRupees = (n: number) =>
+		new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n);
+	const highestMember = $derived(
+		summary?.highest
+			? $memberListStore.members.find((user) => user._id === summary?.highest?.userId)
+			: undefined
+	);
 
 	// Transform user data for table — sliced to the current page's window,
 	// same as the members list (paymentList accumulates every page fetched
@@ -641,6 +667,50 @@
 				{/if}
 			</div>
 		{:else}
+			{#if summary}
+				<!-- Summary of the whole date range: one strip, each stat in its own section -->
+				<div
+					class="mb-3 flex flex-wrap divide-gray-200 rounded-lg border border-gray-200 bg-white py-1.5 sm:flex-nowrap sm:divide-x sm:py-0"
+				>
+					<div class="px-3 py-1 sm:px-4 sm:py-2.5">
+						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Payments</p>
+						<p class="text-base font-semibold text-gray-900">{summary.count.toLocaleString('en-IN')}</p>
+					</div>
+					<div class="px-3 py-1 sm:px-4 sm:py-2.5">
+						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Total</p>
+						<p class="text-base font-semibold text-gray-900">{formatRupees(summary.amount)}</p>
+					</div>
+					<div class="min-w-0 px-3 py-1 sm:px-4 sm:py-2.5">
+						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Highest</p>
+						{#if summary.highest}
+							<p class="truncate text-base font-semibold text-gray-900">
+								{formatRupees(summary.highest.amount)}
+								{#if highestMember}
+									<span class="text-xs font-normal text-gray-500">
+										{formatMemberDisplay(highestMember.name, highestMember.member_id)}
+									</span>
+								{/if}
+							</p>
+						{:else}
+							<p class="text-base font-semibold text-gray-900">-</p>
+						{/if}
+					</div>
+					<div class="w-full px-3 py-1 sm:px-4 sm:py-2.5 sm:w-auto sm:flex-1">
+						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">By Mode</p>
+						<div class="mt-0.5 flex flex-wrap gap-1.5">
+							{#each summary.byMode as m (m.mode)}
+								<span
+									class="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
+								>
+									{MODE_LABELS[m.mode] || m.mode || '-'}
+									<b class="font-semibold text-gray-900">{formatRupees(m.amount)}</b>
+									<span class="text-gray-400">· {m.count}</span>
+								</span>
+							{/each}
+						</div>
+					</div>
+				</div>
+			{/if}
 			<Table
 				pagination={paginationConfig}
 				{columns}
