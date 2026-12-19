@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { t, withLang } from '$lib/i18n';
 	import Input from '$lib/components/ui/Input.svelte';
+	import Select from '$lib/components/ui/Select.svelte';
 	import pinAuthApi from '$lib/endpoints/pinAuthApi';
 	import { authStore } from '$lib/stores/authStore';
 	import type { PinAuth } from '$lib/types/pinAuth';
@@ -21,7 +22,62 @@
 	let name = $state('');
 	let rawMemberId = $state('');
 	let pin = $state('');
-	let dob = $state('');
+	// Day, month and year dropdowns, as on the event registration form; sent as YYYY-MM-DD.
+	let dobDay = $state('');
+	let dobMonth = $state('');
+	let dobYear = $state('');
+	const dob = $derived(
+		dobDay && dobMonth && dobYear
+			? `${dobYear}-${dobMonth.padStart(2, '0')}-${dobDay.padStart(2, '0')}`
+			: ''
+	);
+
+	const MONTHS = {
+		en: [
+			'January',
+			'February',
+			'March',
+			'April',
+			'May',
+			'June',
+			'July',
+			'August',
+			'September',
+			'October',
+			'November',
+			'December'
+		],
+		guj: [
+			'જાન્યુઆરી',
+			'ફેબ્રુઆરી',
+			'માર્ચ',
+			'એપ્રિલ',
+			'મે',
+			'જૂન',
+			'જુલાઈ',
+			'ઓગસ્ટ',
+			'સપ્ટેમ્બર',
+			'ઓક્ટોબર',
+			'નવેમ્બર',
+			'ડિસેમ્બર'
+		]
+	};
+	const thisYear = new Date().getFullYear();
+	const dayOptions = $derived([
+		{ key: '', label: t(lang, 'frDay') },
+		...Array.from({ length: 31 }, (_, i) => ({ key: String(i + 1), label: String(i + 1) }))
+	]);
+	const monthOptions = $derived([
+		{ key: '', label: t(lang, 'frMonth') },
+		...MONTHS[lang === 'guj' ? 'guj' : 'en'].map((m, i) => ({ key: String(i + 1), label: m }))
+	]);
+	const yearOptions = $derived([
+		{ key: '', label: t(lang, 'frYear') },
+		...Array.from({ length: 101 }, (_, i) => ({
+			key: String(thisYear - i),
+			label: String(thisYear - i)
+		}))
+	]);
 	let newPin = $state('');
 	let confirmPin = $state('');
 	let currentPin = $state('');
@@ -52,7 +108,9 @@
 	function resetFormFields() {
 		pin = '';
 		otpCode = '';
-		dob = '';
+		dobDay = '';
+		dobMonth = '';
+		dobYear = '';
 		newPin = '';
 		confirmPin = '';
 		currentPin = '';
@@ -232,6 +290,10 @@
 		e.preventDefault();
 		errorMessage = '';
 		attemptsLeft = null;
+		if (!dob) {
+			errorMessage = t(lang, 'frErrDob');
+			return;
+		}
 		if (newPin !== confirmPin) {
 			errorMessage = t(lang, 'errPinsMismatch');
 			return;
@@ -531,7 +593,16 @@
 			</form>
 		{:else if stage === 'bootstrap'}
 			<form onsubmit={handleBootstrap} class="space-y-4">
-				<Input id="dob" label={t(lang, 'dateOfBirth')} type="date" bind:value={dob} required />
+				<div>
+					<label for="dob-day" class="mb-1 block text-sm font-medium text-gray-700">
+						{t(lang, 'dateOfBirth')}
+					</label>
+					<div class="grid grid-cols-[1fr_1.5fr_1fr] gap-2">
+						<Select id="dob-day" bind:value={dobDay} options={dayOptions} required />
+						<Select id="dob-month" bind:value={dobMonth} options={monthOptions} required />
+						<Select id="dob-year" bind:value={dobYear} options={yearOptions} required />
+					</div>
+				</div>
 				<Input
 					id="newPin"
 					label={t(lang, 'newFourDigitPin')}
