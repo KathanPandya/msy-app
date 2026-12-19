@@ -2,12 +2,18 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/ui/Button.svelte';
+	import ImageViewer from '$lib/components/ui/ImageViewer.svelte';
 	import eventRegistrationApi from '$lib/endpoints/eventRegistrationApi';
 	import optionApi from '$lib/endpoints/optionApi';
 	import type { EventRegistration } from '$lib/types/eventRegistration';
 	import type { Option } from '$lib/types/option';
 	import { formatDate } from '$lib/utilities/helperFunc';
-	import { eventStatusLabel, eventStatusPill } from '$lib/utilities/eventRegistrationUtils';
+	import {
+		ADMIN_SOURCE_PILL,
+		eventPaymentLabel,
+		eventStatusLabel,
+		eventStatusPill
+	} from '$lib/utilities/eventRegistrationUtils';
 	import { formatRupees, fullName, parseRegistrationError } from '$lib/utilities/registrationUtils';
 	import { CheckCircle2 } from '@lucide/svelte';
 	import { onMount } from 'svelte';
@@ -99,6 +105,7 @@
 			<div class="border-b border-gray-200 py-2">
 				<div class="flex flex-wrap items-center gap-1.5">
 					<span class={eventStatusPill(detail.status)}>{eventStatusLabel(detail.status)}</span>
+					{#if detail.source === 'admin'}<span class={ADMIN_SOURCE_PILL}>Admin</span>{/if}
 					<span class="ml-auto text-sm font-semibold text-gray-900"
 						>{formatRupees(detail.total_amount)}</span
 					>
@@ -111,6 +118,23 @@
 					· {detail.paid_at ? `paid ${formatDate(detail.paid_at)}` : 'not paid yet'}
 					· {detail.members.length} members · {checkedIn} checked in
 				</p>
+				{#if detail.source === 'admin'}
+					<p class="mt-0.5 text-xs text-gray-500">
+						Added by {detail.added_by || '-'} · Paid by {eventPaymentLabel(
+							detail.source,
+							detail.payment_mode
+						)}
+					</p>
+					{#if detail.payment_screenshot_url}
+						<div class="mt-1.5">
+							<ImageViewer
+								src={detail.payment_screenshot_url}
+								alt="Payment screenshot"
+								thumbnailSize="small"
+							/>
+						</div>
+					{/if}
+				{/if}
 				{#if detail.razorpay_order_id || detail.razorpay_payment_id}
 					<p class="mt-0.5 text-xs text-gray-500">
 						{#if detail.razorpay_order_id}Order {detail.razorpay_order_id}{/if}

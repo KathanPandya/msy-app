@@ -21,3 +21,14 @@ export function eventStatusLabel(status: EventRegistration.Status): string {
 export function eventStatusPill(status: EventRegistration.Status): string {
 	return `${PILL_BASE} ${STATUS_CLASSES[status] ?? 'bg-gray-50 text-gray-700 ring-gray-200'}`;
 }
+
+// Marks forms an admin filled after a QR or cash payment.
+export const ADMIN_SOURCE_PILL = `${PILL_BASE} bg-blue-50 text-blue-700 ring-blue-200`;
+
+export function eventPaymentLabel(
+	source: EventRegistration.Source,
+	mode: EventRegistration.AdminPaymentMode | null
+): string {
+	if (source !== 'admin') return 'Razorpay';
+	return mode === 'cash' ? 'Cash' : 'QR';
+}
