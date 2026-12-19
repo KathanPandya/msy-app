@@ -73,6 +73,26 @@ class EventRegistrationApi {
 		return response.data;
 	}
 
+	async adminCreate({
+		payload
+	}: {
+		payload: EventRegistration.AdminCreateInput;
+	}): Promise<{ success: boolean; data: { id: string } }> {
+		const response = await axios.post('/api/admin/event-registrations', payload);
+		return response.data;
+	}
+
+	async adminCheckMobile({
+		mobile
+	}: {
+		mobile: string;
+	}): Promise<{ success: boolean; data: EventRegistration.MobileMatch[] }> {
+		const response = await axios.get('/api/admin/event-registrations/check-mobile', {
+			params: { mobile }
+		});
+		return response.data;
+	}
+
 	async checkinDetail({
 		token
 	}: {

@@ -725,7 +725,43 @@ export const dict = {
 	frErrEmail: {
 		en: 'Enter a correct email, e.g. name@gmail.com',
 		guj: 'સાચો ઇમેલ લખો, દા.ત. name@gmail.com'
-	}
+	},
+	// Admin "Add registration" page (event registrations).
+	fraTitle: { en: 'Add registration', guj: 'નોંધણી ઉમેરો' },
+	fraClearForm: { en: 'Clear form', guj: 'ફોર્મ સાફ કરો' },
+	fraClearConfirm: {
+		en: 'Clear everything filled in this form?',
+		guj: 'આ ફોર્મમાં ભરેલી બધી માહિતી સાફ કરવી છે?'
+	},
+	fraHead: { en: 'Head of family', guj: 'કુટુંબના વડા' },
+	fraMember: { en: 'Member {n}', guj: 'સભ્ય {n}' },
+	fraWhatsappSame: { en: 'WhatsApp on same number', guj: 'આ જ નંબર પર WhatsApp' },
+	fraPaidBy: { en: 'Paid by', guj: 'ચુકવણીની રીત' },
+	fraQr: { en: 'QR', guj: 'QR' },
+	fraCash: { en: 'Cash', guj: 'રોકડ' },
+	fraScreenshot: {
+		en: 'Payment screenshot (optional)',
+		guj: 'ચુકવણીનો સ્ક્રીનશોટ (વૈકલ્પિક)'
+	},
+	fraUploadHint: { en: 'Click to upload', guj: 'અપલોડ કરવા ક્લિક કરો' },
+	fraUploadTypes: { en: 'PNG, JPG up to 10MB', guj: 'PNG, JPG, 10MB સુધી' },
+	fraUploading: { en: 'Uploading…', guj: 'અપલોડ થઈ રહ્યું છે…' },
+	fraUploadFailed: {
+		en: 'Could not upload the screenshot.',
+		guj: 'સ્ક્રીનશોટ અપલોડ ન થયો.'
+	},
+	fraSave: { en: 'Save ₹{amount} & send pass', guj: '₹{amount} સાચવો અને પાસ મોકલો' },
+	fraSaving: { en: 'Saving…', guj: 'સાચવી રહ્યા છીએ…' },
+	fraSaveFailed: {
+		en: 'Could not save. Please try again.',
+		guj: 'સાચવી શકાયું નહીં. ફરી પ્રયાસ કરો.'
+	},
+	fraDuplicateTitle: { en: 'Mobile already registered', guj: 'મોબાઇલ પહેલેથી નોંધાયેલ છે' },
+	fraDuplicateText: {
+		en: '{mobile} is already in these paid registrations:',
+		guj: '{mobile} આ ચૂકવાયેલી નોંધણીઓમાં પહેલેથી છે:'
+	},
+	fraSaveAnyway: { en: 'Save anyway', guj: 'છતાં સાચવો' }
 } as const;
 
 export type DictKey = keyof typeof dict;

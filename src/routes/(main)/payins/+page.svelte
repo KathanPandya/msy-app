@@ -49,6 +49,9 @@
 			(localStorage.getItem('app_table_density') as 'comfortable' | 'compact')) ||
 			'compact'
 	);
+	let showSummary = $state(
+		typeof localStorage !== 'undefined' ? localStorage.getItem('payins_summary_visible') !== '0' : true
+	);
 
 	let startDate = $state(page.url.searchParams.get('start') || defaultStartDate);
 	let endDate = $state(page.url.searchParams.get('end') || defaultEndDate);
@@ -83,6 +86,11 @@
 	function toggleDensity() {
 		density = density === 'comfortable' ? 'compact' : 'comfortable';
 		localStorage.setItem('app_table_density', density);
+	}
+
+	function toggleSummary() {
+		showSummary = !showSummary;
+		localStorage.setItem('payins_summary_visible', showSummary ? '1' : '0');
 	}
 
 	// The single source of truth for loading is the URL — same pattern as the
@@ -594,20 +602,31 @@
 						limitPerPage +
 						tableData.length} of {totalDisplay}
 				</p>
-				<button
-					type="button"
-					onclick={toggleDensity}
-					title={density === 'comfortable' ? 'Switch to compact view' : 'Switch to comfortable view'}
-					class="flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-				>
-					{#if density === 'comfortable'}
-						<Rows3 class="h-3.5 w-3.5" />
-						<span class="hidden sm:inline">Compact</span>
-					{:else}
-						<LayoutGrid class="h-3.5 w-3.5" />
-						<span class="hidden sm:inline">Comfortable</span>
+				<div class="flex items-center gap-3">
+					{#if summary}
+						<button
+							type="button"
+							onclick={toggleSummary}
+							class="text-xs font-medium text-blue-600 hover:underline"
+						>
+							{showSummary ? 'Hide summary' : 'Show summary'}
+						</button>
 					{/if}
-				</button>
+					<button
+						type="button"
+						onclick={toggleDensity}
+						title={density === 'comfortable' ? 'Switch to compact view' : 'Switch to comfortable view'}
+						class="flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+					>
+						{#if density === 'comfortable'}
+							<Rows3 class="h-3.5 w-3.5" />
+							<span class="hidden sm:inline">Compact</span>
+						{:else}
+							<LayoutGrid class="h-3.5 w-3.5" />
+							<span class="hidden sm:inline">Comfortable</span>
+						{/if}
+					</button>
+				</div>
 			</div>
 		{/if}
 	</div>
@@ -667,60 +686,65 @@
 				{/if}
 			</div>
 		{:else}
-			{#if summary}
-				<!-- Summary of the whole date range: one strip, each stat in its own section -->
-				<div
-					class="mb-3 flex flex-wrap divide-gray-200 rounded-lg border border-gray-200 bg-white py-1.5 sm:flex-nowrap sm:divide-x sm:py-0"
-				>
-					<div class="px-3 py-1 sm:px-4 sm:py-2.5">
-						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Payments</p>
-						<p class="text-base font-semibold text-gray-900">{summary.count.toLocaleString('en-IN')}</p>
-					</div>
-					<div class="px-3 py-1 sm:px-4 sm:py-2.5">
-						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Total</p>
-						<p class="text-base font-semibold text-gray-900">{formatRupees(summary.amount)}</p>
-					</div>
-					<div class="min-w-0 px-3 py-1 sm:px-4 sm:py-2.5">
-						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Highest</p>
-						{#if summary.highest}
-							<p class="truncate text-base font-semibold text-gray-900">
-								{formatRupees(summary.highest.amount)}
-								{#if highestMember}
-									<span class="text-xs font-normal text-gray-500">
-										{formatMemberDisplay(highestMember.name, highestMember.member_id)}
+			<!-- Summary stays put; the table gets the height left under it. -->
+			<div class="flex h-full flex-col">
+				{#if summary && showSummary}
+					<!-- Summary of the whole date range: one strip, each stat in its own section -->
+					<div
+						class="mb-3 flex shrink-0 flex-wrap divide-gray-200 rounded-lg border border-gray-200 bg-white py-1.5 sm:flex-nowrap sm:divide-x sm:py-0"
+					>
+						<div class="px-3 py-1 sm:px-4 sm:py-2.5">
+							<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Payments</p>
+							<p class="text-base font-semibold text-gray-900">{summary.count.toLocaleString('en-IN')}</p>
+						</div>
+						<div class="px-3 py-1 sm:px-4 sm:py-2.5">
+							<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Total</p>
+							<p class="text-base font-semibold text-gray-900">{formatRupees(summary.amount)}</p>
+						</div>
+						<div class="min-w-0 px-3 py-1 sm:px-4 sm:py-2.5">
+							<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">Highest</p>
+							{#if summary.highest}
+								<p class="truncate text-base font-semibold text-gray-900">
+									{formatRupees(summary.highest.amount)}
+									{#if highestMember}
+										<span class="text-xs font-normal text-gray-500">
+											{formatMemberDisplay(highestMember.name, highestMember.member_id)}
+										</span>
+									{/if}
+								</p>
+							{:else}
+								<p class="text-base font-semibold text-gray-900">-</p>
+							{/if}
+						</div>
+						<div class="w-full px-3 py-1 sm:px-4 sm:py-2.5 sm:w-auto sm:flex-1">
+							<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">By Mode</p>
+							<div class="mt-0.5 flex flex-wrap gap-1.5">
+								{#each summary.byMode as m (m.mode)}
+									<span
+										class="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
+									>
+										{MODE_LABELS[m.mode] || m.mode || '-'}
+										<b class="font-semibold text-gray-900">{formatRupees(m.amount)}</b>
+										<span class="text-gray-400">· {m.count}</span>
 									</span>
-								{/if}
-							</p>
-						{:else}
-							<p class="text-base font-semibold text-gray-900">-</p>
-						{/if}
-					</div>
-					<div class="w-full px-3 py-1 sm:px-4 sm:py-2.5 sm:w-auto sm:flex-1">
-						<p class="text-[11px] font-medium tracking-wide text-gray-500 uppercase">By Mode</p>
-						<div class="mt-0.5 flex flex-wrap gap-1.5">
-							{#each summary.byMode as m (m.mode)}
-								<span
-									class="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
-								>
-									{MODE_LABELS[m.mode] || m.mode || '-'}
-									<b class="font-semibold text-gray-900">{formatRupees(m.amount)}</b>
-									<span class="text-gray-400">· {m.count}</span>
-								</span>
-							{/each}
+								{/each}
+							</div>
 						</div>
 					</div>
+				{/if}
+				<div class="min-h-0 flex-1">
+					<Table
+						pagination={paginationConfig}
+						{columns}
+						data={tableData}
+						{rowMenu}
+						onNext={goNext}
+						onPrevious={goPrevious}
+						onLimitChange={changeLimit}
+						{density}
+					/>
 				</div>
-			{/if}
-			<Table
-				pagination={paginationConfig}
-				{columns}
-				data={tableData}
-				{rowMenu}
-				onNext={goNext}
-				onPrevious={goPrevious}
-				onLimitChange={changeLimit}
-				{density}
-			/>
+			</div>
 		{/if}
 	</div>
 </div>
