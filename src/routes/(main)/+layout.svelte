@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { authStore } from '$lib/stores/authStore';
@@ -8,6 +9,8 @@
 	import {
 		ArrowDownRight,
 		Bug,
+		Check,
+		ChevronDown,
 		ChevronLeft,
 		ChevronRight,
 		ClipboardList,
@@ -46,6 +49,12 @@
 		isSidebarOpen = !isSidebarOpen;
 	}
 
+	// On mobile the open sidebar covers the page, so close it once a page is picked.
+	// Below `md` (768px) matches the breakpoint where the sidebar becomes an overlay.
+	function closeSidebarOnMobile() {
+		if (window.matchMedia('(max-width: 767px)').matches) isSidebarOpen = false;
+	}
+
 	function handleLogout() {
 		// Add your logout logic here
 		authStore.logout();
@@ -75,46 +84,114 @@
 		name: $authStore.userAllInfo?.user?.username || 'Admin'
 	});
 
-	// Navigation items
-	const navItems = [
-		{ href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-		{ href: '/members', icon: Users, label: 'Members' },
-		{ href: '/registrations', icon: UserPlus, label: 'Registrations' },
-		{ href: '/registration-terms', icon: FileText, label: 'Registration T&C' },
-		{ href: '/event-registrations', icon: ClipboardList, label: 'Event registrations' },
-		{ href: '/event-checkin', icon: ScanLine, label: 'Event check-in' },
-		{ href: '/families', icon: Home, label: 'Families' },
-		{ href: '/payins', icon: IndianRupee, label: 'Payins' },
-		{ href: '/payouts', icon: ArrowDownRight, label: 'Payouts' },
-		// { href: '/payment-screenshots', icon: Image, label: 'Screenshots' },
-		{ href: '/razorpay', icon: CreditCard, label: 'Razorpay' },
-		{ href: '/tickets', icon: Bug, label: 'Tickets' },
-		{ href: '/admins', icon: ShieldCheck, label: 'Admins' },
-		{ href: '/outstanding-mismatch', icon: Scale, label: 'Outstanding Audit' }
+	// Navigation: the sidebar shows one entry per group (linking to its first child).
+	// Groups with several children get a switcher dropdown in the header title, so
+	// sibling pages are reachable without reopening the sidebar (mainly for mobile).
+	type NavChild = { href: string; icon: typeof Home; label: string };
+	// hidden: left out of the sidebar, but the page still works and keeps its header title
+	type NavGroup = { label: string; icon: typeof Home; children: NavChild[]; hidden?: boolean };
+
+	const navGroups: NavGroup[] = [
+		{
+			label: 'Dashboard',
+			icon: LayoutDashboard,
+			children: [{ href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' }]
+		},
+		{
+			label: 'Members',
+			icon: Users,
+			children: [
+				{ href: '/members', icon: Users, label: 'Members' },
+				// People who applied or started the scheme form (pending / approved / incomplete)
+				{ href: '/applications', icon: UserPlus, label: 'Applications' },
+				{ href: '/families', icon: Home, label: 'Families' },
+				{ href: '/registration-terms', icon: FileText, label: 'Registration T&C' }
+			]
+		},
+		{
+			label: 'Events',
+			icon: ClipboardList,
+			children: [
+				{ href: '/event-registrations', icon: ClipboardList, label: 'Event registrations' },
+				{ href: '/event-checkin', icon: ScanLine, label: 'Event check-in' }
+			]
+		},
+		{
+			label: 'Finance',
+			icon: IndianRupee,
+			children: [
+				{ href: '/payins', icon: IndianRupee, label: 'Payins' },
+				{ href: '/payouts', icon: ArrowDownRight, label: 'Payouts' },
+				// { href: '/payment-screenshots', icon: Image, label: 'Screenshots' },
+				{ href: '/razorpay', icon: CreditCard, label: 'Razorpay' },
+				{ href: '/outstanding-mismatch', icon: Scale, label: 'Outstanding Audit' }
+			]
+		},
+		{
+			label: 'Tickets',
+			hidden: true,
+			icon: Bug,
+			children: [{ href: '/tickets', icon: Bug, label: 'Tickets' }]
+		},
+		{
+			label: 'Admins',
+			icon: ShieldCheck,
+			children: [{ href: '/admins', icon: ShieldCheck, label: 'Admins' }]
+		}
 	];
-
-	const pageTitle = $derived.by(() => {
-		if ($pageTitleOverride) return $pageTitleOverride;
-
-		// First try exact match
-		const exactMatch = navItems.find((item) => item.href === page.url.pathname);
-		if (exactMatch) return exactMatch.label;
-
-		// Then try partial match (for sub-routes like /members/update/123)
-		const partialMatch = navItems.find((item) => page.url.pathname.startsWith(item.href + '/'));
-		if (partialMatch) return partialMatch.label;
-
-		// Default fallback
-		return 'MSY Admin';
-	});
 
 	// Check if route is active
 	function isActive(href: string): boolean {
 		return page.url.pathname === href || page.url.pathname.startsWith(href + '/');
 	}
 
+	// The group and child for the current URL (sub-routes like /members/update/123 match too)
+	const current = $derived.by(() => {
+		for (const group of navGroups) {
+			const child = group.children.find((c) => isActive(c.href));
+			if (child) return { group, child };
+		}
+		return null;
+	});
+
+	const pageTitle = $derived($pageTitleOverride || current?.child.label || 'MSY Admin');
+
+	// Show the switcher only on a group's own pages, not on detail pages with a custom title
+	const switcherItems = $derived(
+		!$pageTitleOverride && current && current.group.children.length > 1
+			? current.group.children
+			: null
+	);
+
+	let isSwitcherOpen = $state(false);
+
+	// Close the switcher whenever the page changes
+	$effect(() => {
+		page.url.pathname;
+		isSwitcherOpen = false;
+	});
+
+	// Sidebar groups the user has expanded; the current page's group opens automatically
+	let expandedGroups = $state<string[]>([]);
+
+	$effect(() => {
+		const label = current?.group.label;
+		// untrack: re-run only on navigation, so the user can still collapse the current group
+		untrack(() => {
+			if (label && !expandedGroups.includes(label)) expandedGroups = [...expandedGroups, label];
+		});
+	});
+
+	function toggleGroup(label: string) {
+		expandedGroups = expandedGroups.includes(label)
+			? expandedGroups.filter((l) => l !== label)
+			: [...expandedGroups, label];
+	}
+
 	let { children } = $props();
 </script>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (isSwitcherOpen = false)} />
 
 {#if $authStore.isLoading}
 	<div class="flex min-h-screen items-center justify-center bg-gray-50">
@@ -180,14 +257,56 @@
 			</div>
 
 			<!-- Sidebar Navigation -->
-			<nav class="flex-1 space-y-1 px-3 py-4">
-				{#each navItems as item}
-					{@const active = isActive(item.href)}
-					<!-- {@const active = false} -->
+			<nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+				{#each navGroups.filter((g) => !g.hidden) as item}
+					{@const active = current?.group === item}
+					{@const hasChildren = item.children.length > 1}
+					{@const expanded = expandedGroups.includes(item.label)}
 
-					<a
-						href={item.href}
-						class={`
+					{#if isSidebarOpen && hasChildren}
+						<!-- Group header: toggles its submodules -->
+						<button
+							type="button"
+							onclick={() => toggleGroup(item.label)}
+							class={`flex w-full items-center rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+								active ? 'text-blue-600' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+							}`}
+							aria-expanded={expanded}
+						>
+							<item.icon size={20} class="shrink-0" />
+							<span class="ml-3 flex-1 truncate text-left">{item.label}</span>
+							<ChevronDown
+								size={16}
+								class={`shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-180' : ''}`}
+							/>
+						</button>
+
+						{#if expanded}
+							<div class="ml-5 space-y-0.5 border-l border-gray-200 pl-2">
+								{#each item.children as child}
+									{@const childActive = current?.child === child}
+									<a
+										href={child.href}
+										onclick={closeSidebarOnMobile}
+										class={`flex items-center rounded-md px-2 py-1.5 text-sm transition-colors ${
+											childActive
+												? 'bg-blue-50 font-medium text-blue-600'
+												: 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+										}`}
+										aria-current={childActive ? 'page' : undefined}
+									>
+										<span class="truncate">{child.label}</span>
+									</a>
+								{/each}
+							</div>
+						{/if}
+					{:else}
+						<!-- Single page, or icon-only sidebar: link to the group's first page -->
+						<a
+							href={item.children[0].href}
+							title={isSidebarOpen ? undefined : item.label}
+							onclick={closeSidebarOnMobile}
+							class={`
           flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors
           ${
 						active
@@ -196,13 +315,14 @@
 					}
           ${!isSidebarOpen ? 'justify-center' : ''}
         `}
-						aria-current={active ? 'page' : undefined}
-					>
-						<item.icon size={20} class="flex-shrink-0" />
-						{#if isSidebarOpen}
-							<span class="ml-3">{item.label}</span>
-						{/if}
-					</a>
+							aria-current={active ? 'page' : undefined}
+						>
+							<item.icon size={20} class="shrink-0" />
+							{#if isSidebarOpen}
+								<span class="ml-3">{item.label}</span>
+							{/if}
+						</a>
+					{/if}
 				{/each}
 			</nav>
 
@@ -241,9 +361,63 @@
 					>
 						<ChevronRight size={18} />
 					</button>
-					<h1 class="truncate text-base font-semibold text-gray-900">
-						{pageTitle}
-					</h1>
+					{#if switcherItems}
+						<div class="relative min-w-0">
+							<button
+								type="button"
+								onclick={() => (isSwitcherOpen = !isSwitcherOpen)}
+								class="flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 hover:bg-gray-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+								aria-haspopup="menu"
+								aria-expanded={isSwitcherOpen}
+							>
+								<h1 class="truncate text-base font-semibold text-gray-900">{pageTitle}</h1>
+								<ChevronDown
+									size={16}
+									class={`flex-shrink-0 text-gray-500 transition-transform ${isSwitcherOpen ? 'rotate-180' : ''}`}
+								/>
+							</button>
+
+							{#if isSwitcherOpen}
+								<!-- Invisible backdrop: tap anywhere outside to close -->
+								<button
+									type="button"
+									class="fixed inset-0 z-40 cursor-default"
+									aria-label="Close menu"
+									tabindex="-1"
+									onclick={() => (isSwitcherOpen = false)}
+								></button>
+								<div
+									role="menu"
+									class="absolute top-full left-0 z-50 mt-1 w-56 rounded-md border border-gray-200 bg-white py-1 shadow-lg"
+								>
+									<p class="px-3 pt-1 pb-1.5 text-xs font-medium tracking-wide text-gray-400 uppercase">
+										{current?.group.label}
+									</p>
+									{#each switcherItems as child}
+										{@const selected = current?.child === child}
+										<a
+											href={child.href}
+											role="menuitem"
+											class={`flex items-center gap-3 px-3 py-2.5 text-sm ${
+												selected
+													? 'bg-blue-50 font-medium text-blue-600'
+													: 'text-gray-700 hover:bg-gray-100'
+											}`}
+											aria-current={selected ? 'page' : undefined}
+										>
+											<child.icon size={18} class="flex-shrink-0" />
+											<span class="flex-1">{child.label}</span>
+											{#if selected}<Check size={16} class="flex-shrink-0" />{/if}
+										</a>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{:else}
+						<h1 class="truncate text-base font-semibold text-gray-900">
+							{pageTitle}
+						</h1>
+					{/if}
 				</div>
 
 				<!-- Right: User Actions -->

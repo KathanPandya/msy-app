@@ -20,10 +20,16 @@
 		registrationStatusPill,
 		relationLabel
 	} from '$lib/utilities/registrationUtils';
+	import { loadGotras } from '$lib/utilities/gotraOptions.svelte';
 	import { Check, Copy, FileText, Send, X } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 
 	const registrationId = $derived(page.params.id as string);
-	const returnTo = $derived((page.state as any)?.returnTo || '/registrations');
+
+	onMount(() => {
+		loadGotras();
+	});
+	const returnTo = $derived((page.state as any)?.returnTo || '/applications');
 
 	let detail = $state<Registration.AdminDetail | null>(null);
 	let referrals = $state<Partial<Record<Registration.Status, number>> | null>(null);
@@ -228,7 +234,7 @@
 			<h3 class="text-sm font-medium text-gray-900">{loadError || 'Application not found'}</h3>
 			<div class="mt-4">
 				<Button variant="secondary" size="sm" onclick={() => goto(returnTo)}
-					>Back to registrations</Button
+					>Back to applications</Button
 				>
 			</div>
 		</div>

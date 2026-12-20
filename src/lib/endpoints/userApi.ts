@@ -40,7 +40,9 @@ class UserApi {
 		member_status,
 		operation,
 		amount,
-		balance_type
+		balance_type,
+		gotra,
+		gender
 	}: {
 		query?: string;
 		skip?: number;
@@ -51,6 +53,8 @@ class UserApi {
 		operation?: string;
 		amount?: number | undefined;
 		balance_type?: 'debit' | 'credit' | undefined;
+		gotra?: string;
+		gender?: string;
 	}): Promise<{ users: User.List; total: number; success: boolean; message?: string }> {
 		const response = await axios.get('api/user', {
 			params: {
@@ -63,7 +67,9 @@ class UserApi {
 				member_status,
 				operation,
 				amount,
-				balance_type
+				balance_type,
+				gotra,
+				gender
 			}
 		});
 		return response.data;
