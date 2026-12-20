@@ -94,7 +94,7 @@ export const genderLabel = (key: string | null | undefined) =>
 	labelFrom(APP_CONSTANTS.GENDERS, key);
 export const maritalStatusLabel = (key: string | null | undefined) =>
 	labelFrom(APP_CONSTANTS.MARITAL_STATUS, key);
-export const gotraLabel = (key: string | null | undefined) => labelFrom(APP_CONSTANTS.GOTRAS, key);
+export { gotraLabel } from './gotraOptions.svelte';
 export const relationLabel = (key: string | null | undefined) =>
 	labelFrom(APP_CONSTANTS.NOMINEE_RELATIONS, key);
 export const idDocTypeLabel = (key: string | null | undefined) =>

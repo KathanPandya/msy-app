@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto, beforeNavigate } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import { t, withLang } from '$lib/i18n';
 	import type { DictKey } from '$lib/i18n/translations';
 	import { authStore } from '$lib/stores/authStore';
@@ -12,6 +13,7 @@
 		getUserAddress
 	} from '$lib/utilities/helperFunc';
 	import { APP_CONSTANTS, getMemberStatusLabel } from '$lib/constants/app-constants';
+	import { gotraSelectOptions, loadGotras } from '$lib/utilities/gotraOptions.svelte';
 	import coreApi from '$lib/endpoints/coreApi';
 	import userApi from '$lib/endpoints/userApi';
 	import profileApi from '$lib/endpoints/profileApi';
@@ -32,6 +34,10 @@
 	import { Pencil } from '@lucide/svelte';
 
 	const lang = $derived(page.params.lang as 'guj' | undefined);
+
+	onMount(() => {
+		loadGotras();
+	});
 	const shell = getMemberShellContext();
 
 	const me = $derived($authStore.userAllInfo?.user);
@@ -793,7 +799,7 @@
 							id="gotra"
 							label={t(lang, 'gotra')}
 							bind:value={profileForm.gotra}
-							options={APP_CONSTANTS.GOTRAS}
+							options={gotraSelectOptions(lang, t(lang, 'frSelect'))}
 							required
 						/>
 						<Select

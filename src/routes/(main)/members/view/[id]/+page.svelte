@@ -33,6 +33,7 @@
 	import MemberVerifiedEmail from '$lib/components/other/MemberVerifiedEmail.svelte';
 	import { History, Pencil, Trash2 } from '@lucide/svelte';
 	import { onMount, onDestroy } from 'svelte';
+	import { gotraSelectOptions, loadGotras } from '$lib/utilities/gotraOptions.svelte';
 
 	type TabKey = 'info' | 'payments' | 'family' | 'status' | 'other';
 	const tabs: { key: TabKey; label: string }[] = [
@@ -214,7 +215,10 @@
 	let addressEditing = $state(false);
 
 	const genders = APP_CONSTANTS.GENDERS;
-	const gotras = APP_CONSTANTS.GOTRAS;
+	const gotras = $derived(gotraSelectOptions());
+	onMount(() => {
+		loadGotras();
+	});
 	const maritalStatusOptions = APP_CONSTANTS.MARITAL_STATUS;
 	const nomineeRelations = APP_CONSTANTS.NOMINEE_RELATIONS;
 

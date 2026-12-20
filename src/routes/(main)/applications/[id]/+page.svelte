@@ -20,9 +20,15 @@
 		registrationStatusPill,
 		relationLabel
 	} from '$lib/utilities/registrationUtils';
+	import { loadGotras } from '$lib/utilities/gotraOptions.svelte';
 	import { Check, Copy, FileText, Send, X } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 
 	const registrationId = $derived(page.params.id as string);
+
+	onMount(() => {
+		loadGotras();
+	});
 	const returnTo = $derived((page.state as any)?.returnTo || '/applications');
 
 	let detail = $state<Registration.AdminDetail | null>(null);

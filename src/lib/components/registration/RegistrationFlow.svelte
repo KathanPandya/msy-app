@@ -29,6 +29,7 @@
 		saveRegistrationToken
 	} from '$lib/utilities/registrationUtils';
 	import { formatDate } from '$lib/utilities/helperFunc';
+	import { gotraSelectOptions, loadGotras } from '$lib/utilities/gotraOptions.svelte';
 	import { CheckCircle2, Clock, FileText, Plus, Upload, XCircle } from '@lucide/svelte';
 
 	let {
@@ -377,6 +378,7 @@
 	}
 
 	onMount(async () => {
+		loadGotras();
 		if (mode === 'resume') {
 			const saved = resumeToken || getRegistrationToken();
 			if (!saved || !(await openApplication(saved))) stage = 'closed';
@@ -735,7 +737,7 @@
 		{ label: t(lang, 'gender'), value: genderLabel(gender) },
 		{ label: t(lang, 'mobile'), value: mobile },
 		{ label: t(lang, 'maritalStatus'), value: maritalStatusLabel(maritalStatus) },
-		{ label: t(lang, 'gotra'), value: gotraLabel(gotra) },
+		{ label: t(lang, 'gotra'), value: gotraLabel(gotra, lang) },
 		{ label: t(lang, 'nativePlace'), value: nativePlace },
 		{
 			label: t(lang, 'address'),
@@ -1297,7 +1299,7 @@
 						id="gotra"
 						label={t(lang, 'gotra')}
 						bind:value={gotra}
-						options={APP_CONSTANTS.GOTRAS}
+						options={gotraSelectOptions(lang, t(lang, 'frSelect'))}
 						error={errors.gotra}
 						onchange={() => saveDetails('gotra')}
 						required

@@ -24,7 +24,8 @@
 		Rows3,
 		X
 	} from '@lucide/svelte';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { gotraLabel, gotraSelectOptions, loadGotras } from '$lib/utilities/gotraOptions.svelte';
 	import { slide } from 'svelte/transition';
 
 	const validLimits = APP_CONSTANTS.PAGINATION_OPTIONS.map((o) => Number(o.key));
@@ -65,7 +66,7 @@
 			status: sp.get('filter') ?? '',
 			gender: sp.get('gender') ?? '',
 			maritalStatus: '',
-			gotra: '',
+			gotra: sp.get('gotra') ?? '',
 			balanceType: sp.get('balance') ?? '',
 			amountOperator: sp.get('op') ?? '',
 			amountValue: sp.get('amt') ?? ''
@@ -110,6 +111,7 @@
 		if (searchQuery) p.set('q', searchQuery);
 		if (filters.status) p.set('filter', filters.status);
 		if (filters.gender) p.set('gender', filters.gender);
+		if (filters.gotra) p.set('gotra', filters.gotra);
 		if (filters.balanceType) p.set('balance', filters.balanceType);
 		if (filters.amountOperator) p.set('op', filters.amountOperator);
 		if (filters.amountValue !== '' && filters.amountValue != null)
@@ -418,7 +420,7 @@
 		status: page.url.searchParams.get('filter') ?? '',
 		gender: page.url.searchParams.get('gender') ?? '',
 		maritalStatus: '',
-		gotra: '',
+		gotra: page.url.searchParams.get('gotra') ?? '',
 		balanceType: page.url.searchParams.get('balance') ?? '',
 		amountOperator: page.url.searchParams.get('op') ?? '',
 		amountValue: page.url.searchParams.get('amt') ?? ''
@@ -455,12 +457,11 @@
 		{ key: 'widowed', label: 'Widowed' }
 	];
 
-	const gotraOptions = [
-		{ key: '', label: 'All Gotras' },
-		{ key: 'gotra1', label: 'Gotra 1' },
-		{ key: 'gotra2', label: 'Gotra 2' }
-		// Add your actual gotras
-	];
+	// "All Gotras" (empty key) must stay selectable here, unlike the form placeholder.
+	const gotraOptions = $derived(gotraSelectOptions(undefined, 'All Gotras'));
+	onMount(() => {
+		loadGotras();
+	});
 
 	// Check if any filters are active
 	const hasActiveFilters = $derived(Object.values(filters).some((value) => value !== ''));
@@ -742,7 +743,9 @@
 				member_status: filters.status ? filters.status : undefined,
 				operation: operation,
 				amount: amount,
-				balance_type: balanceType
+				balance_type: balanceType,
+				gotra: filters.gotra || undefined,
+				gender: filters.gender || undefined
 			};
 
 			// Query-keyed cache: same params (e.g. paging back to a page we've
@@ -818,6 +821,11 @@
 						<option value={option.key}>{option.label}</option>
 					{/each}
 				</select>
+				<select bind:value={filters.gotra} onchange={refreshMemberList} class="field field-sm">
+					{#each gotraOptions as option}
+						<option value={option.key}>{option.label}</option>
+					{/each}
+				</select>
 				<select bind:value={filters.balanceType} onchange={refreshMemberList} class="field field-sm">
 					{#each balanceTypeOptions as option}
 						<option value={option.key}>{option.label}</option>
@@ -890,6 +898,20 @@
 							type="button"
 							onclick={() => {
 								filters.gender = '';
+								refreshMemberList();
+							}}
+						>
+							<X class="h-3 w-3" />
+						</button>
+					</span>
+				{/if}
+				{#if filters.gotra}
+					<span class="chip inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium">
+						Gotra: {gotraLabel(filters.gotra)}
+						<button
+							type="button"
+							onclick={() => {
+								filters.gotra = '';
 								refreshMemberList();
 							}}
 						>

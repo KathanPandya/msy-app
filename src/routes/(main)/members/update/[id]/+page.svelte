@@ -20,6 +20,7 @@
 	import { formatToYYYYMMDD, getUserAddress } from '$lib/utilities/helperFunc';
 	import { formatString } from '$lib/utilities/stringUtils';
 	import { onMount } from 'svelte';
+	import { gotraSelectOptions, loadGotras } from '$lib/utilities/gotraOptions.svelte';
 
 	/***************
     State with $state rune
@@ -40,7 +41,10 @@
 	let nomineeSectionError = $state('');
 	let nomineeSectionSuccess = $state('');
 	const genders = APP_CONSTANTS.GENDERS;
-	const gotras = APP_CONSTANTS.GOTRAS;
+	const gotras = $derived(gotraSelectOptions());
+	onMount(() => {
+		loadGotras();
+	});
 	const maritalStatus = APP_CONSTANTS.MARITAL_STATUS;
 	const nomineeRelations = APP_CONSTANTS.NOMINEE_RELATIONS;
 
