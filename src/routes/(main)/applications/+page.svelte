@@ -166,7 +166,7 @@
 	}
 
 	function openApplication(id: string) {
-		goto('/registrations/' + id, { state: { returnTo: page.url.pathname + page.url.search } });
+		goto('/applications/' + id, { state: { returnTo: page.url.pathname + page.url.search } });
 	}
 
 	async function resendLink(row: Registration.ListRow) {
