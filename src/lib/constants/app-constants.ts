@@ -29,30 +29,6 @@ export const APP_CONSTANTS = {
 		}
 	],
 
-	GOTRAS: [
-		{ key: '', label: 'Select gotra' },
-		{
-			key: 'shandilya',
-			label: 'Shandilya'
-		},
-		{
-			key: 'parashar',
-			label: 'Parashar'
-		},
-		{
-			key: 'bhargav',
-			label: 'Bhargav'
-		},
-		{
-			key: 'kashyap',
-			label: 'Kashyap'
-		},
-		{
-			key: 'vatchhas',
-			label: 'Vatchhas'
-		}
-	],
-
 	GENDERS: [
 		{ key: '', label: 'Select gender' },
 		{ key: 'female', label: 'Female' },

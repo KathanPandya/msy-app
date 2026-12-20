@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import {
 		Users,
 		UserCheck,
@@ -275,6 +275,26 @@
 		return () => (stale = true);
 	});
 
+	// Scroll the bar chart so the latest bar up to today (this year / this month / today)
+	// sits at the right edge; future months and days stay off to the right
+	let chartScroller = $state<HTMLDivElement>();
+	$effect(() => {
+		const el = chartScroller;
+		const rows = collection.rows;
+		if (!el || !rows.length) return;
+		const now = new Date();
+		let target = rows[rows.length - 1].key;
+		if (collectionView === 'monthly' && collectionYear === thisYear) target = thisMonth;
+		if (collectionView === 'daily' && collectionYear === thisYear && collectionMonth === thisMonth)
+			target = now.getDate();
+		const index = Math.max(0, rows.findIndex((r) => r.key === target));
+		tick().then(() => {
+			const bar = el.querySelectorAll<HTMLElement>('button')[index];
+			if (!bar) return;
+			el.scrollTo({ left: bar.offsetLeft + bar.offsetWidth - el.clientWidth + 8 });
+		});
+	});
+
 	// Financial progress percentage
 	const collectionProgress = $derived(
 		calculatePercentage(dashboardData.financial.totalCollected, dashboardData.financial.target)
@@ -469,7 +489,7 @@
 					<p class="py-16 text-center text-sm text-red-600">{collectionError}</p>
 				{:else}
 					<!-- Bar chart -->
-					<div class="overflow-x-auto">
+					<div class="overflow-x-auto" bind:this={chartScroller}>
 						<div
 							class="relative transition-opacity {collectionLoading ? 'opacity-40' : ''}"
 							style="min-width: {collection.rows.length * 36}px"

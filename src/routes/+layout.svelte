@@ -53,7 +53,7 @@
 		// it before comparing against publicRoutes (otherwise /guj/login never
 		// matches '/login' and gets bounced straight back to it, losing the lang).
 		const pathWithoutLang = lang ? currentPath.replace(new RegExp(`^/${lang}`), '') || '/' : currentPath;
-		// Segment match, not prefix: /registrations stays admin-only.
+		// Segment match, not prefix: /registration-terms etc. stay admin-only.
 		const isPublic =
 			publicRoutes.includes(pathWithoutLang) ||
 			pathWithoutLang === '/register' ||
