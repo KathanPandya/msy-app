@@ -245,6 +245,7 @@
 				'Status',
 				'Source',
 				'Payment mode',
+				'Complimentary note',
 				'Paid on',
 				'Checked in'
 			];
@@ -264,9 +265,10 @@
 				label('gotra', m.gotra),
 				m.native_place,
 				m.fee,
-				eventStatusLabel(m.registration_status),
+				eventStatusLabel(m.registration_status, m.payment_mode),
 				m.source === 'admin' ? 'Admin' : 'Online',
 				eventPaymentLabel(m.source, m.payment_mode),
+				m.complimentary_note ?? '',
 				m.paid_at ? formatDate(m.paid_at) : '',
 				m.checked_in_at ? formatDate(m.checked_in_at) : ''
 			]);
@@ -340,11 +342,17 @@
 			key: 'status',
 			label: 'Status',
 			width: 140,
-			render: (value: EventRegistration.Status, row: { source: EventRegistration.Source }) =>
+			render: (
+				value: EventRegistration.Status,
+				row: {
+					source: EventRegistration.Source;
+					paymentMode: EventRegistration.AdminPaymentMode | null;
+				}
+			) =>
 				'<span class="' +
-				eventStatusPill(value) +
+				eventStatusPill(value, row.paymentMode) +
 				'">' +
-				escapeHtml(eventStatusLabel(value)) +
+				escapeHtml(eventStatusLabel(value, row.paymentMode)) +
 				'</span>' +
 				(row.source === 'admin' ? ' <span class="' + ADMIN_SOURCE_PILL + '">Admin</span>' : '')
 		},
@@ -362,6 +370,7 @@
 			amount: formatRupees(r.total_amount),
 			status: r.status,
 			source: r.source,
+			paymentMode: r.payment_mode ?? null,
 			date: formatDate(r.paid_at || r.created_at),
 			raw: r
 		}))
@@ -403,7 +412,8 @@
 				<Button size="sm" onclick={() => goto('/event-registrations/new')}>
 					<span class="flex items-center gap-1.5">
 						<Plus class="h-4 w-4" />
-						Add registration
+						<span class="hidden sm:inline">Add Registration</span>
+						<span class="sm:hidden">Add</span>
 					</span>
 				</Button>
 				<button
@@ -515,7 +525,7 @@
 									{#if row.source === 'admin'}
 										<span class="{ADMIN_SOURCE_PILL} shrink-0">Admin</span>
 									{/if}
-									<span class="{eventStatusPill(row.status)} max-w-[45%] min-w-0"
+									<span class="{eventStatusPill(row.status, row.payment_mode)} max-w-[45%] min-w-0"
 										><span class="truncate">{row.head?.city || '-'}</span></span
 									>
 								</div>

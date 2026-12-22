@@ -594,39 +594,16 @@
 			</div>
 		</div>
 
-		<!-- Results Count -->
-		{#if !isLoading && paymentList.length > 0}
-			<div class="flex items-center justify-between px-1">
-				<p class="text-sm text-gray-700">
-					{tableData.length ? (currentPage - 1) * limitPerPage + 1 : 0}–{(currentPage - 1) *
-						limitPerPage +
-						tableData.length} of {totalDisplay}
-				</p>
-				<div class="flex items-center gap-3">
-					{#if summary}
-						<button
-							type="button"
-							onclick={toggleSummary}
-							class="text-xs font-medium text-blue-600 hover:underline"
-						>
-							{showSummary ? 'Hide summary' : 'Show summary'}
-						</button>
-					{/if}
-					<button
-						type="button"
-						onclick={toggleDensity}
-						title={density === 'comfortable' ? 'Switch to compact view' : 'Switch to comfortable view'}
-						class="flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-					>
-						{#if density === 'comfortable'}
-							<Rows3 class="h-3.5 w-3.5" />
-							<span class="hidden sm:inline">Compact</span>
-						{:else}
-							<LayoutGrid class="h-3.5 w-3.5" />
-							<span class="hidden sm:inline">Comfortable</span>
-						{/if}
-					</button>
-				</div>
+		<!-- Summary toggle stays above the summary -->
+		{#if !isLoading && paymentList.length > 0 && summary}
+			<div class="flex items-center justify-end px-1">
+				<button
+					type="button"
+					onclick={toggleSummary}
+					class="text-xs font-medium text-blue-600 hover:underline"
+				>
+					{showSummary ? 'Hide summary' : 'Show summary'}
+				</button>
 			</div>
 		{/if}
 	</div>
@@ -732,6 +709,30 @@
 						</div>
 					</div>
 				{/if}
+				<!-- Results count + table controls, sitting right above the table -->
+				<div class="mb-2 flex shrink-0 items-center justify-between px-1">
+					<p class="text-sm text-gray-700">
+						{tableData.length ? (currentPage - 1) * limitPerPage + 1 : 0}–{(currentPage - 1) *
+							limitPerPage +
+							tableData.length} of {totalDisplay}
+					</p>
+					<div class="flex items-center gap-3">
+						<button
+							type="button"
+							onclick={toggleDensity}
+							title={density === 'comfortable' ? 'Switch to compact view' : 'Switch to comfortable view'}
+							class="flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+						>
+							{#if density === 'comfortable'}
+								<Rows3 class="h-3.5 w-3.5" />
+								<span class="hidden sm:inline">Compact</span>
+							{:else}
+								<LayoutGrid class="h-3.5 w-3.5" />
+								<span class="hidden sm:inline">Comfortable</span>
+							{/if}
+						</button>
+					</div>
+				</div>
 				<div class="min-h-0 flex-1">
 					<Table
 						pagination={paginationConfig}

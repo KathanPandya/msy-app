@@ -104,7 +104,9 @@
 		<div class="min-h-0 flex-1 space-y-3 overflow-y-auto pb-4">
 			<div class="border-b border-gray-200 py-2">
 				<div class="flex flex-wrap items-center gap-1.5">
-					<span class={eventStatusPill(detail.status)}>{eventStatusLabel(detail.status)}</span>
+					<span class={eventStatusPill(detail.status, detail.payment_mode)}
+						>{eventStatusLabel(detail.status, detail.payment_mode)}</span
+					>
 					{#if detail.source === 'admin'}<span class={ADMIN_SOURCE_PILL}>Admin</span>{/if}
 					<span class="ml-auto text-sm font-semibold text-gray-900"
 						>{formatRupees(detail.total_amount)}</span
@@ -118,13 +120,24 @@
 					· {detail.paid_at ? `paid ${formatDate(detail.paid_at)}` : 'not paid yet'}
 					· {detail.members.length} members · {checkedIn} checked in
 				</p>
-				{#if detail.source === 'admin'}
+				{#if detail.source === 'admin' || detail.marked_paid_by}
 					<p class="mt-0.5 text-xs text-gray-500">
-						Added by {detail.added_by || '-'} · Paid by {eventPaymentLabel(
-							detail.source,
-							detail.payment_mode
-						)}
+						{#if detail.source === 'admin'}
+							Added by {detail.added_by || '-'} ·
+						{:else}
+							Filled online · marked paid by {detail.marked_paid_by} ·
+						{/if}
+						{#if detail.payment_mode === 'complimentary'}
+							Complimentary pass
+						{:else}
+							Paid by {eventPaymentLabel(detail.source, detail.payment_mode)}
+						{/if}
 					</p>
+					{#if detail.payment_mode === 'complimentary' && detail.complimentary_note}
+						<p class="mt-0.5 text-xs break-words text-gray-500">
+							Note: {detail.complimentary_note}
+						</p>
+					{/if}
 					{#if detail.payment_screenshot_url}
 						<div class="mt-1.5">
 							<ImageViewer
@@ -134,6 +147,16 @@
 							/>
 						</div>
 					{/if}
+				{/if}
+				{#if detail.status === 'payment_pending'}
+					<div class="mt-2">
+						<Button
+							size="sm"
+							onclick={() => goto('/event-registrations/new?from=' + detail?.id)}
+						>
+							Fill form &amp; mark paid
+						</Button>
+					</div>
 				{/if}
 				{#if detail.razorpay_order_id || detail.razorpay_payment_id}
 					<p class="mt-0.5 text-xs text-gray-500">
