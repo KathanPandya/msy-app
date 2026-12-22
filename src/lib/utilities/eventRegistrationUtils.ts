@@ -14,11 +14,28 @@ const STATUS_CLASSES: Record<EventRegistration.Status, string> = {
 const PILL_BASE =
 	'inline-flex items-center rounded px-1.5 py-[1px] text-[11px] font-medium ring-1 ring-inset';
 
-export function eventStatusLabel(status: EventRegistration.Status): string {
+// A complimentary pass is stored as paid (check-in and the WhatsApp pass rely on that) but is
+// shown as "Complimentary" wherever a status is displayed. Pass the payment mode to get that.
+const isComplimentary = (
+	status: EventRegistration.Status,
+	mode?: EventRegistration.AdminPaymentMode | null
+) => status === 'paid' && mode === 'complimentary';
+
+export function eventStatusLabel(
+	status: EventRegistration.Status,
+	mode?: EventRegistration.AdminPaymentMode | null
+): string {
+	if (isComplimentary(status, mode)) return 'Complimentary';
 	return EVENT_REGISTRATION_FILTERS.find((s) => s.key === status)?.label ?? status;
 }
 
-export function eventStatusPill(status: EventRegistration.Status): string {
+export function eventStatusPill(
+	status: EventRegistration.Status,
+	mode?: EventRegistration.AdminPaymentMode | null
+): string {
+	if (isComplimentary(status, mode)) {
+		return `${PILL_BASE} bg-purple-50 text-purple-700 ring-purple-200`;
+	}
 	return `${PILL_BASE} ${STATUS_CLASSES[status] ?? 'bg-gray-50 text-gray-700 ring-gray-200'}`;
 }
 
@@ -29,6 +46,9 @@ export function eventPaymentLabel(
 	source: EventRegistration.Source,
 	mode: EventRegistration.AdminPaymentMode | null
 ): string {
-	if (source !== 'admin') return 'Razorpay';
-	return mode === 'cash' ? 'Cash' : 'QR';
+	// An online form an admin marked paid has a mode too; no mode means Razorpay.
+	if (mode === 'complimentary') return 'Complimentary';
+	if (mode === 'cash') return 'Cash';
+	if (mode === 'qr') return 'QR';
+	return source === 'admin' ? 'QR' : 'Razorpay';
 }

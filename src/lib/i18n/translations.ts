@@ -361,7 +361,10 @@ export const dict = {
 	},
 	later: { en: 'Later', guj: 'પછી' },
 	enterYourEmail: { en: 'Enter your email', guj: 'તમારો ઇમેલ દાખલ કરો' },
-	errEnterRealEmail: { en: 'Please enter your real email.', guj: 'કૃપા કરી તમારો સાચો ઇમેલ દાખલ કરો.' },
+	errEnterRealEmail: {
+		en: 'Please enter your real email.',
+		guj: 'કૃપા કરી તમારો સાચો ઇમેલ દાખલ કરો.'
+	},
 
 	// other-schemes page
 	knowOtherSchemes: { en: 'Know about our other schemes', guj: 'અમારી અન્ય યોજનાઓ' },
@@ -461,7 +464,10 @@ export const dict = {
 		en: 'We sent a 6-digit code to {email}.',
 		guj: 'અમે {email} પર 6 અંકનો કોડ મોકલ્યો છે.'
 	},
-	regNewCodeSentTo: { en: 'We sent a new code to {email}.', guj: 'અમે {email} પર નવો કોડ મોકલ્યો છે.' },
+	regNewCodeSentTo: {
+		en: 'We sent a new code to {email}.',
+		guj: 'અમે {email} પર નવો કોડ મોકલ્યો છે.'
+	},
 	regEnterCodeSentTo: { en: 'Enter the code emailed to', guj: 'આ ઇમેઇલ પર મોકલેલો કોડ દાખલ કરો:' },
 	regConfirmCode: { en: 'Confirm', guj: 'ખાતરી કરો' },
 	regAttemptsLeft: { en: '{left} attempts left.', guj: '{left} પ્રયાસ બાકી.' },
@@ -492,7 +498,10 @@ export const dict = {
 	regPhoto: { en: 'Photo', guj: 'ફોટો' },
 	regUploadDocument: { en: 'Upload document', guj: 'દસ્તાવેજ અપલોડ કરો' },
 	regChangeDocument: { en: 'Change document', guj: 'દસ્તાવેજ બદલો' },
-	regChooseDocTypeFirst: { en: 'Choose the document type first.', guj: 'પહેલાં દસ્તાવેજનો પ્રકાર પસંદ કરો.' },
+	regChooseDocTypeFirst: {
+		en: 'Choose the document type first.',
+		guj: 'પહેલાં દસ્તાવેજનો પ્રકાર પસંદ કરો.'
+	},
 	regReuploadForType: {
 		en: 'Upload again for the new document type.',
 		guj: 'નવા દસ્તાવેજ પ્રકાર માટે ફરી અપલોડ કરો.'
@@ -739,6 +748,28 @@ export const dict = {
 	fraPaidBy: { en: 'Paid by', guj: 'ચુકવણીની રીત' },
 	fraQr: { en: 'QR', guj: 'QR' },
 	fraCash: { en: 'Cash', guj: 'રોકડ' },
+	fraComplimentary: { en: 'Complimentary', guj: 'કોમ્પ્લિમેન્ટરી' },
+	fraMarkPaidTitle: { en: 'Mark pending form as paid', guj: 'બાકી ફોર્મ ચૂકવેલ તરીકે નોંધો' },
+	fraMarkPaidHint: {
+		en: 'Filled online by the family. Check the details, choose how they paid, and save.',
+		guj: 'કુટુંબે ઓનલાઇન ભર્યું છે. વિગતો તપાસો, ચુકવણીની રીત પસંદ કરો અને સાચવો.'
+	},
+	fraLoadPendingFailed: {
+		en: 'Could not load this registration.',
+		guj: 'આ નોંધણી લોડ થઈ શકી નહીં.'
+	},
+	fraNotPending: {
+		en: 'This form is already paid.',
+		guj: 'આ ફોર્મની ચુકવણી થઈ ગઈ છે.'
+	},
+	fraComplimentaryNote: {
+		en: 'Note (optional), e.g. who gave the pass',
+		guj: 'નોંધ (વૈકલ્પિક), દા.ત. પાસ કોણે આપ્યો'
+	},
+	fraSaveComplimentary: {
+		en: 'Save & send complimentary pass',
+		guj: 'સાચવો અને કોમ્પ્લિમેન્ટરી પાસ મોકલો'
+	},
 	fraScreenshot: {
 		en: 'Payment screenshot (optional)',
 		guj: 'ચુકવણીનો સ્ક્રીનશોટ (વૈકલ્પિક)'
