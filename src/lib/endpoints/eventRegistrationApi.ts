@@ -82,6 +82,17 @@ class EventRegistrationApi {
 		return response.data;
 	}
 
+	async adminMarkPaid({
+		id,
+		payload
+	}: {
+		id: string;
+		payload: EventRegistration.AdminCreateInput;
+	}): Promise<{ success: boolean; data: { id: string } }> {
+		const response = await axios.post(`/api/admin/event-registrations/${id}/mark-paid`, payload);
+		return response.data;
+	}
+
 	async adminCheckMobile({
 		mobile
 	}: {

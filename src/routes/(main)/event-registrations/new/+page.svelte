@@ -19,8 +19,11 @@
 	import ImageViewer from '$lib/components/ui/ImageViewer.svelte';
 	import { Plus, Trash2, Upload } from '@lucide/svelte';
 
-	// Filled by an admin after the family paid by QR or cash. Same fields and rules as the public
-	// form (/form), on one screen, and saved as paid so the pass goes out on WhatsApp.
+	// With ?from=<id>: a pending online form, pre-filled so the admin can check it and mark it paid
+	// (the same form becomes paid; no new one is made). No local draft in that case.
+	// Filled by an admin after the family paid by QR or cash, or for a complimentary (free) pass.
+	// Same fields and rules as the public form (/form), on one screen, and saved as paid so the
+	// pass goes out on WhatsApp. A complimentary pass is saved with a ₹0 total.
 
 	type Person = {
 		firstName: string;
@@ -185,6 +188,7 @@
 	let members = $state<Person[]>([]);
 	let paymentMode = $state<EventRegistration.AdminPaymentMode | ''>('');
 	let screenshotUrl = $state('');
+	let complimentaryNote = $state('');
 	// Index 0 is the head, i + 1 is members[i].
 	let errors = $state<Record<number, Errors>>({});
 	let paymentError = $state('');
@@ -194,11 +198,74 @@
 	let duplicates = $state<EventRegistration.MobileMatch[]>([]);
 	let restored = false;
 
+	const fromId = page.url.searchParams.get('from');
+	let pendingLoading = $state(Boolean(fromId));
+	let pendingError = $state('');
+
+	// A saved member back into the form's shape. Shared fields follow the stored same-as-head ticks.
+	function toPerson(m: EventRegistration.AdminDetail['members'][number]): Person {
+		const sah = m.same_as_head ?? {};
+		const [y = '', mo = '', d = ''] = (m.date_of_birth ?? '').slice(0, 10).split('-');
+		const own = (flag: boolean | undefined) => m.is_head || !flag;
+		return {
+			firstName: m.first_name ?? '',
+			middleName: m.middle_name ?? '',
+			lastName: m.surname ?? '',
+			dobDay: d ? String(Number(d)) : '',
+			dobMonth: mo ? String(Number(mo)) : '',
+			dobYear: y,
+			relation: m.relation ?? '',
+			profession: m.profession ?? '',
+			ownMobile: own(sah.mobile),
+			mobile: own(sah.mobile) ? (m.mobile ?? '') : '',
+			whatsappSame: !m.whatsapp || m.whatsapp === m.mobile,
+			whatsapp: m.whatsapp && m.whatsapp !== m.mobile ? m.whatsapp : '',
+			ownEmail: own(sah.email),
+			email: own(sah.email) ? (m.email ?? '') : '',
+			sameAddress: !m.is_head && Boolean(sah.address),
+			address: m.is_head || !sah.address ? (m.address ?? '') : '',
+			city: m.is_head || !sah.address ? (m.city ?? '') : '',
+			pincode: m.is_head || !sah.address ? (m.pincode ?? '') : '',
+			sameGotra: !m.is_head && Boolean(sah.gotra),
+			gotra: m.is_head || !sah.gotra ? (m.gotra ?? '') : '',
+			sameVatan: !m.is_head && Boolean(sah.native_place),
+			vatan: m.is_head || !sah.native_place ? (m.native_place ?? '') : ''
+		};
+	}
+
+	async function loadPending(id: string) {
+		try {
+			const detail = (await eventRegistrationApi.adminDetail({ id })).data;
+			if (detail.status !== 'payment_pending') {
+				pendingError = t(lang, 'fraNotPending');
+				return;
+			}
+			const [first, ...rest] = detail.members; // head first
+			head = toPerson(first);
+			members = rest.map(toPerson);
+		} catch (err) {
+			pendingError = parseRegistrationError(err, t(lang, 'fraLoadPendingFailed'));
+		} finally {
+			pendingLoading = false;
+		}
+	}
+
 	const headFirstName = $derived(head.firstName.trim() || t(lang, 'fraHead'));
-	const totalAmount = $derived((members.length + 1) * FEE_PER_MEMBER);
+	const isComplimentary = $derived(paymentMode === 'complimentary');
+	const totalAmount = $derived(isComplimentary ? 0 : (members.length + 1) * FEE_PER_MEMBER);
 
 	onMount(async () => {
 		const optionsRequest = optionApi.list({ lists: ['relation', 'profession', 'gotra'] });
+
+		if (fromId) {
+			await loadPending(fromId);
+			try {
+				options = (await optionsRequest).options;
+			} catch {
+				optionsError = t(lang, 'frLoadOptionsFailed');
+			}
+			return;
+		}
 
 		try {
 			const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null');
@@ -207,6 +274,7 @@
 				members = saved.members ?? [];
 				paymentMode = saved.paymentMode ?? '';
 				screenshotUrl = saved.screenshotUrl ?? '';
+				complimentaryNote = saved.complimentaryNote ?? '';
 			}
 		} catch {}
 		restored = true;
@@ -220,8 +288,14 @@
 
 	// Saved on every change so a refresh or closed tab doesn't lose a half-filled form.
 	$effect(() => {
-		const snapshot = JSON.stringify({ head, members, paymentMode, screenshotUrl });
-		if (!restored) return;
+		const snapshot = JSON.stringify({
+			head,
+			members,
+			paymentMode,
+			screenshotUrl,
+			complimentaryNote
+		});
+		if (!restored || fromId) return;
 		try {
 			localStorage.setItem(DRAFT_KEY, snapshot);
 		} catch {}
@@ -240,6 +314,7 @@
 		members = [];
 		paymentMode = '';
 		screenshotUrl = '';
+		complimentaryNote = '';
 		errors = {};
 		paymentError = '';
 		formError = '';
@@ -441,14 +516,16 @@
 		isSaving = true;
 		formError = '';
 		try {
-			const res = await eventRegistrationApi.adminCreate({
-				payload: {
+			const payload: EventRegistration.AdminCreateInput = {
 					members: [toMemberInput(head, true), ...members.map((m) => toMemberInput(m, false))],
 					payment_mode: paymentMode as EventRegistration.AdminPaymentMode,
-					payment_screenshot_url: paymentMode === 'qr' && screenshotUrl ? screenshotUrl : null
-				}
-			});
-			clearDraft();
+					payment_screenshot_url: paymentMode === 'qr' && screenshotUrl ? screenshotUrl : null,
+					complimentary_note: isComplimentary ? complimentaryNote.trim() || null : null
+			};
+			const res = fromId
+				? await eventRegistrationApi.adminMarkPaid({ id: fromId, payload })
+				: await eventRegistrationApi.adminCreate({ payload });
+			if (!fromId) clearDraft();
 			restored = false;
 			goto('/event-registrations/' + res.data.id, {
 				state: { returnTo: '/event-registrations' }
@@ -689,11 +766,36 @@
 
 <div class="mx-auto flex h-full w-full max-w-5xl flex-col">
 	<div class="flex flex-shrink-0 flex-wrap items-center gap-2 border-b border-gray-200 py-2">
-		<h1 class="text-base font-semibold text-gray-900">{t(lang, 'fraTitle')}</h1>
-		<div class="ml-auto">
-			<Button variant="secondary" size="sm" onclick={clearForm}>{t(lang, 'fraClearForm')}</Button>
-		</div>
+		<h1 class="text-base font-semibold text-gray-900">
+			{fromId ? t(lang, 'fraMarkPaidTitle') : t(lang, 'fraTitle')}
+		</h1>
+		{#if !fromId}
+			<div class="ml-auto">
+				<Button variant="secondary" size="sm" onclick={clearForm}>{t(lang, 'fraClearForm')}</Button
+				>
+			</div>
+		{/if}
 	</div>
+
+	{#if pendingLoading}
+		<div class="flex flex-1 items-center justify-center">
+			<div
+				class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-blue-600 border-r-transparent"
+			></div>
+		</div>
+	{:else if pendingError}
+		<div class="flex flex-1 flex-col items-center justify-center gap-3">
+			<p class="text-sm font-medium text-gray-900">{pendingError}</p>
+			<Button variant="secondary" size="sm" onclick={() => goto('/event-registrations/' + fromId)}
+				>Back to registration</Button
+			>
+		</div>
+	{:else}
+	{#if fromId}
+		<p class="mt-2 rounded-md border border-blue-200 bg-blue-50 p-2 text-sm text-blue-800">
+			{t(lang, 'fraMarkPaidHint')}
+		</p>
+	{/if}
 
 	<form onsubmit={onSave} novalidate class="flex min-h-0 flex-1 flex-col">
 		<!-- Only this part scrolls, so the Save bar below never has content or a scrollbar over it. -->
@@ -744,8 +846,8 @@
 						<p class="mb-1 block text-sm font-medium text-gray-700">
 							{t(lang, 'fraPaidBy')} <span class="text-red-500">*</span>
 						</p>
-						<div class="flex gap-2">
-							{#each [['qr', t(lang, 'fraQr')], ['cash', t(lang, 'fraCash')]] as const as [value, label] (value)}
+						<div class="flex flex-wrap gap-2">
+							{#each [['qr', t(lang, 'fraQr')], ['cash', t(lang, 'fraCash')], ['complimentary', t(lang, 'fraComplimentary')]] as const as [value, label] (value)}
 								<Button
 									variant={paymentMode === value ? 'choiceSelected' : 'choice'}
 									size="sm"
@@ -794,6 +896,15 @@
 							{/if}
 						</div>
 					{/if}
+
+					{#if isComplimentary}
+						<Input
+							id="complimentary-note"
+							label={t(lang, 'fraComplimentaryNote')}
+							bind:value={complimentaryNote}
+							maxlength={200}
+						/>
+					{/if}
 					{@render fieldError(paymentError)}
 				</div>
 			</Card>
@@ -810,11 +921,16 @@
 					{t(lang, 'frTotal')}: ₹{totalAmount}
 				</p>
 				<Button type="submit" disabled={isSaving || isUploading}>
-					{isSaving ? t(lang, 'fraSaving') : fmt('fraSave', { amount: totalAmount })}
+					{isSaving
+						? t(lang, 'fraSaving')
+						: isComplimentary
+							? t(lang, 'fraSaveComplimentary')
+							: fmt('fraSave', { amount: totalAmount })}
 				</Button>
 			</div>
 		</div>
 	</form>
+	{/if}
 </div>
 
 <Modal

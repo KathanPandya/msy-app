@@ -1,7 +1,7 @@
 export namespace EventRegistration {
 	export type Status = 'payment_pending' | 'paid';
 	export type Source = 'online' | 'admin';
-	export type AdminPaymentMode = 'qr' | 'cash';
+	export type AdminPaymentMode = 'qr' | 'cash' | 'complimentary';
 
 	export type SameAsHead = {
 		mobile: boolean;
@@ -66,6 +66,7 @@ export namespace EventRegistration {
 		paid_at: string | null;
 		created_at: string;
 		source: Source;
+		payment_mode: AdminPaymentMode | null;
 	};
 
 	export type AdminSummary = {
@@ -97,7 +98,10 @@ export namespace EventRegistration {
 		source: Source;
 		payment_mode: AdminPaymentMode | null;
 		payment_screenshot_url: string | null;
+		complimentary_note: string | null;
 		added_by: string | null;
+		marked_paid_by: string | null;
+		members: (Member & { same_as_head?: Partial<SameAsHead> })[];
 	};
 
 	export type AdminExportRow = Member & {
@@ -107,12 +111,14 @@ export namespace EventRegistration {
 		paid_at: string | null;
 		source: Source;
 		payment_mode: AdminPaymentMode | null;
+		complimentary_note: string | null;
 	};
 
 	export type AdminCreateInput = {
 		members: MemberInput[];
 		payment_mode: AdminPaymentMode;
 		payment_screenshot_url: string | null;
+		complimentary_note?: string | null;
 	};
 
 	export type MobileMatch = {
