@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/ui/Button.svelte';
 	import ImageViewer from '$lib/components/ui/ImageViewer.svelte';
+	import Modal from '$lib/components/ui/Modal.svelte';
 	import eventRegistrationApi from '$lib/endpoints/eventRegistrationApi';
 	import optionApi from '$lib/endpoints/optionApi';
 	import type { EventRegistration } from '$lib/types/eventRegistration';
@@ -49,6 +50,31 @@
 			loadError = parseRegistrationError(err, 'Could not load this registration.');
 		} finally {
 			isLoading = false;
+		}
+	}
+
+	// Hide: soft delete for a pending form nobody will pay for.
+	let showHide = $state(false);
+	let hideLoading = $state(false);
+	let hideError = $state('');
+
+	function openHide() {
+		hideError = '';
+		showHide = true;
+	}
+
+	async function confirmHide() {
+		if (!detail) return;
+		hideLoading = true;
+		hideError = '';
+		try {
+			await eventRegistrationApi.adminHide({ id: detail.id });
+			showHide = false;
+			goto(returnTo);
+		} catch (err) {
+			hideError = parseRegistrationError(err, 'Could not hide this registration.');
+		} finally {
+			hideLoading = false;
 		}
 	}
 
@@ -149,13 +175,14 @@
 					{/if}
 				{/if}
 				{#if detail.status === 'payment_pending'}
-					<div class="mt-2">
+					<div class="mt-2 flex flex-wrap gap-2">
 						<Button
 							size="sm"
 							onclick={() => goto('/event-registrations/new?from=' + detail?.id)}
 						>
 							Fill form &amp; mark paid
 						</Button>
+						<Button variant="danger" size="sm" onclick={openHide}>Hide registration</Button>
 					</div>
 				{/if}
 				{#if detail.razorpay_order_id || detail.razorpay_payment_id}
@@ -195,3 +222,21 @@
 		</div>
 	{/if}
 </div>
+
+<Modal open={showHide} onClose={() => !hideLoading && (showHide = false)} title="Hide registration">
+	<p class="text-sm text-gray-700">
+		Hide the registration of <span class="font-medium">{head ? fullName(head) : '-'}</span>? It
+		will no longer appear in the list, counts or exports, and it can't be paid online or marked paid.
+	</p>
+	{#if hideError}
+		<p class="mt-2 text-xs text-red-600">{hideError}</p>
+	{/if}
+	<div class="mt-3 flex justify-end gap-2">
+		<Button variant="secondary" size="sm" onclick={() => (showHide = false)} disabled={hideLoading}
+			>Cancel</Button
+		>
+		<Button variant="danger" size="sm" onclick={confirmHide} disabled={hideLoading}>
+			{hideLoading ? 'Hiding...' : 'Hide'}
+		</Button>
+	</div>
+</Modal>

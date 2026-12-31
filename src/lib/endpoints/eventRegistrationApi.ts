@@ -93,6 +93,11 @@ class EventRegistrationApi {
 		return response.data;
 	}
 
+	async adminHide({ id }: { id: string }): Promise<{ success: boolean; data: { id: string } }> {
+		const response = await axios.post(`/api/admin/event-registrations/${id}/hide`);
+		return response.data;
+	}
+
 	async adminCheckMobile({
 		mobile
 	}: {
